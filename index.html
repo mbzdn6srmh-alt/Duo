@@ -250,9 +250,45 @@
         <button class="chip" data-scope="common" aria-pressed="false">Toutes les communes</button>
         <button class="chip" data-scope="private" aria-pressed="false">Mes tâches privées</button>
       </div>
-      <div id="mineList" style="margin-top:.9rem"></div>
+           <div id="mineList" style="margin-top:.9rem"></div>
+      <div class="split two" style="margin-top:1.4rem">
+        <div class="card stack">
+          <h3>Ajouter une tâche privée</h3>
+          <p class="muted">Personne d'autre ne la verra : ni dans l'espace couple, ni chez l'autre.</p>
+          <label class="field">Titre<input type="text" id="sTitle" placeholder="Mon rendez-vous perso"></label>
+          <label class="field">Type
+            <select id="sKind">
+              <option value="libre">Sans horaire précis — juste à faire</option>
+              <option value="rdv">Rendez-vous à une heure précise</option>
+            </select>
+          </label>
+          <div id="sDtFields" style="display:none">
+            <div class="split two">
+              <label class="field">Date<input type="date" id="sDate"></label>
+              <label class="field">Heure<input type="time" id="sTime" value="09:00"></label>
+            </div>
+          </div>
+          <label class="field">Lieu (facultatif)<input type="text" id="sPlace" placeholder="Piscine, cabinet…"></label>
+          <label class="field">Adresse (facultatif)<input type="text" id="sAddress" placeholder="12 rue des Lilas, Paris"></label>
+          <label class="field">Rappel
+            <select id="sRemind">
+              <option value="0">Aucun</option>
+              <option value="15">Toutes les 15 min</option>
+              <option value="30" selected>Toutes les 30 min</option>
+              <option value="60">Toutes les heures</option>
+              <option value="180">Toutes les 3 heures</option>
+            </select>
+          </label>
+          <label class="field">Photo (facultatif)<input type="file" id="sPhoto" accept="image/*"></label>
+          <div class="row"><button class="primary" id="btnAddPriv">Ajouter la tâche privée</button></div>
+          <p class="status" id="privStatus"></p>
+        </div>
+        <div class="card">
+          <h3>Mes tâches privées</h3>
+          <div id="privList"></div>
+        </div>
+      </div>
     </section>
-
     <section id="p-journal" style="display:none">
       <h2 id="jTitle">Mon journal privé</h2>
       <p class="muted">Vos notes ne sont jamais envoyées à l'autre compte.</p>
