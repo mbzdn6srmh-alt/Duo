@@ -358,13 +358,9 @@ const ONESIGNAL_APP_ID = "6c1d9f70-7f9f-4d81-9525-23c201a37ee2";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
-window.OneSignalDeferred.push(async function (OneSignal) {
-  await OneSignal.init({
-    appId: ONESIGNAL_APP_ID,
-    allowLocalhostAsSecureOrigin: true,
-    serviceWorkerPath: 'OneSignalSDKWorker.js',
-    serviceWorkerParam: { scope: '/' }
-  });
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function (OneSignal) {
+  await OneSignal.init({ appId: ONESIGNAL_APP_ID, allowLocalhostAsSecureOrigin: true });
   window.OS = OneSignal;
 });
 
@@ -406,11 +402,9 @@ function isLate(t) {
   return Date.now() - new Date(t.created_at).getTime() > 86400000;
 }
 
-/* ---------- Notifications locales (appli ouverte) ---------- */
+/* ---------- Notifications locales ---------- */
 function notifier(titre, corps) {
-  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-    try { new Notification(titre, { body: corps, tag: 'duo-info' }); } catch (e) {}
-  }
+  if (window.OS) { try { window.OS.Notifications.display?.(corps); } catch (e) {} }
   toast(titre);
 }
 
@@ -446,7 +440,7 @@ function startRealtime() {
         const titre = titresConnus[row.id] || 'une tâche';
         delete titresConnus[row.id];
         tasks = tasks.filter(t => t.id !== row.id);
-        if (autre) notifier(qui + ' a supprimé : ' + titre, 'Suppression dans l\'espace couple');
+        if (autre) notifier(qui + ' a supprimé', titre);
       } else {
         const i = tasks.findIndex(t => t.id === row.id);
         const nouveau = i < 0;
@@ -454,9 +448,9 @@ function startRealtime() {
         if (i >= 0) tasks[i] = row; else tasks.unshift(row);
         titresConnus[row.id] = row.title;
         if (autre && row.scope !== 'private') {
-          if (nouveau) notifier(qui + ' a ajouté : ' + row.title, 'Nouvelle tâche dans l\'espace couple');
-          else if (avant !== undefined && avant !== row.done) notifier(qui + (row.done ? ' a coché : ' : ' a décoché : ') + row.title, 'Espace couple');
-          else notifier(qui + ' a modifié : ' + row.title, 'Espace couple');
+          if (nouveau) notifier(qui + ' a ajouté', row.title);
+          else if (avant !== undefined && avant !== row.done) notifier(qui + (row.done ? ' a coché' : ' a décoché'), row.title);
+          else notifier(qui + ' a modifié', row.title);
         }
       }
       $('syncText').textContent = 'synchronisé';
@@ -897,3 +891,4 @@ checkSpace();
 </script>
 </body>
 </html>
+
