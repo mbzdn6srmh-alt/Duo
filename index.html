@@ -180,7 +180,7 @@
     <nav class="tabs" id="tabs">
       <button data-tab="couple" aria-pressed="true">Espace couple</button>
       <button data-tab="mine" aria-pressed="false">Mes tâches</button>
-      <button data-tab="journal" aria-pressed="false">Mon journal</button>
+      <button data-tab="journal" aria-pressed="false">Mon espace privé</button>
       <button data-tab="cal" aria-pressed="false">Calendriers</button>
       <button data-tab="rem" aria-pressed="false">Rappels</button>
     </nav>
@@ -250,11 +250,16 @@
         <button class="chip" data-scope="common" aria-pressed="false">Toutes les communes</button>
         <button class="chip" data-scope="private" aria-pressed="false">Mes tâches privées</button>
       </div>
-           <div id="mineList" style="margin-top:.9rem"></div>
-      <div class="split two" style="margin-top:1.4rem">
+      <div id="mineList" style="margin-top:.9rem"></div>
+    </section>
+
+    <section id="p-journal" style="display:none">
+      <h2 id="jTitle">Mon espace privé</h2>
+      <p class="muted">Personne d'autre ne voit ce qui est ici : ni l'espace couple, ni l'autre compte.</p>
+
+      <div class="split two">
         <div class="card stack">
           <h3>Ajouter une tâche privée</h3>
-          <p class="muted">Personne d'autre ne la verra : ni dans l'espace couple, ni chez l'autre.</p>
           <label class="field">Titre<input type="text" id="sTitle" placeholder="Mon rendez-vous perso"></label>
           <label class="field">Type
             <select id="sKind">
@@ -288,19 +293,17 @@
           <div id="privList"></div>
         </div>
       </div>
-    </section>
-    <section id="p-journal" style="display:none">
-      <h2 id="jTitle">Mon journal privé</h2>
-      <p class="muted">Vos notes ne sont jamais envoyées à l'autre compte.</p>
-      <div class="split two">
+
+      <div class="split two" style="margin-top:1.4rem">
         <div class="card stack">
+          <h3>Nouvelle note</h3>
           <label class="field">Titre (facultatif)<input type="text" id="jHead" placeholder="Idée, ressenti"></label>
           <label class="field">Note<textarea id="jText" rows="4" placeholder="Écrire ici…"></textarea></label>
-          <div class="row"><button class="primary" id="btnJournal">Enregistrer</button><button id="btnJournalTask">En faire une tâche privée</button></div>
+          <div class="row"><button class="primary" id="btnJournal">Enregistrer la note</button></div>
           <p class="status" id="jStatus"></p>
         </div>
         <div class="card">
-          <h3>Historique</h3>
+          <h3>Historique des notes</h3>
           <div id="jList"></div>
         </div>
       </div>
@@ -396,6 +399,7 @@ async function loadAll() {
   render();
 }
 async function loadNotes() {
+  if (!me) return;
   const { data } = await sb.from('notes').select('*').eq('owner', me).order('created_at', { ascending: false });
   entries = data || [];
   renderJournal();
@@ -471,11 +475,11 @@ function render() {
   $('mineTitle').textContent = mineScope === 'private' ? 'Mes tâches privées' : mineScope === 'common' ? 'Toutes les tâches communes' : 'Mes tâches';
   $('mineList').innerHTML = mine.length ? mine.map(t => taskHtml(t, true)).join('') : '<p class="empty">Rien ici.</p>';
 
-    const privees = tasks.filter(t => t.scope === 'private' && t.owner === me)
+  const privees = tasks.filter(t => t.scope === 'private' && t.owner === me)
     .sort((a, b) => (a.done - b.done) || 0);
   $('privList').innerHTML = privees.length
     ? privees.map(t => taskHtml(t, true)).join('')
-    : '<p class="empty">Aucune tâche privée.</p>';
+    : '<p class="empty">Aucune tâche privée pour l\'instant.</p>';
 
   renderJournal();
   drawMonth('calCommon', 'cLabel', calMonth, 'common');
@@ -486,10 +490,10 @@ function render() {
 
 function renderJournal() {
   if (!me) return;
-  $('jTitle').textContent = 'Mon journal privé — ' + PEOPLE[me];
+  $('jTitle').textContent = 'Mon espace privé — ' + PEOPLE[me];
   $('jList').innerHTML = entries.length
     ? entries.map(e => '<div class="journal-entry"><time>' + esc(fmtDay(key(new Date(e.created_at)))) + ' ' + esc(fmtTime(e.created_at)) + '</time><strong>' + esc(e.title || 'Sans titre') + '</strong><p style="margin:.2rem 0 0">' + esc(e.body) + '</p></div>').join('')
-    : '<p class="empty">Votre journal est vide.</p>';
+    : '<p class="empty">Vos notes apparaîtront ici.</p>';
 }
 
 function drawMonth(gridId, labelId, month, scope) {
@@ -576,6 +580,29 @@ async function addTask() {
   await loadAll();
 }
 
+async function addPrivate() {
+  const title = $('sTitle').value.trim();
+  if (!title) { $('privStatus').textContent = 'Donnez un titre.'; return; }
+  const kind = $('sKind').value;
+  if (kind === 'rdv' && !$('sDate').value) { $('privStatus').textContent = 'Choisissez une date.'; return; }
+  const row = {
+    title, owner: me, scope: 'private', kind,
+    due_date: kind === 'rdv' ? $('sDate').value : null,
+    due_time: kind === 'rdv' ? $('sTime').value : null,
+    place: $('sPlace').value.trim(), address: $('sAddress').value.trim(),
+    remind: parseInt($('sRemind').value, 10) || 0,
+    done: false, created_by: me
+  };
+  const file = $('sPhoto').files[0];
+  if (file) row.photo = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+  const { error } = await sb.from('tasks').insert(row);
+  if (error) { $('privStatus').textContent = 'Erreur : ' + error.message; return; }
+  $('sTitle').value = ''; $('sPlace').value = ''; $('sAddress').value = ''; $('sPhoto').value = '';
+  $('privStatus').textContent = 'Tâche privée ajoutée.';
+  toast('Ajoutée à ton espace privé');
+  await loadAll();
+}
+
 async function toggleTask(id) {
   const t = tasks.find(x => x.id === id);
   if (!t) return;
@@ -603,38 +630,6 @@ async function addNote() {
   $('jHead').value = ''; $('jText').value = '';
   $('jStatus').textContent = 'Note enregistrée, visible de vous seul(e).';
   await loadNotes();
-}
-async function noteToTask() {
-  const body = $('jText').value.trim(), title = $('jHead').value.trim();
-  if (!body && !title) { $('jStatus').textContent = 'Écrivez d\'abord quelques mots.'; return; }
-  await sb.from('tasks').insert({ title: title || body.slice(0, 60), owner: me, scope: 'private', kind: 'libre', remind: 0, done: false, created_by: me });
-  mineScope = 'private';
-  [...$('mineScope').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === 'private' ? 'true' : 'false'));
-  switchTab('mine');
-  await loadAll();
-}
-
-async function addPrivate() {
-  const title = $('sTitle').value.trim();
-  if (!title) { $('privStatus').textContent = 'Donnez un titre.'; return; }
-  const kind = $('sKind').value;
-  if (kind === 'rdv' && !$('sDate').value) { $('privStatus').textContent = 'Choisissez une date.'; return; }
-  const row = {
-    title, owner: me, scope: 'private', kind,
-    due_date: kind === 'rdv' ? $('sDate').value : null,
-    due_time: kind === 'rdv' ? $('sTime').value : null,
-    place: $('sPlace').value.trim(), address: $('sAddress').value.trim(),
-    remind: parseInt($('sRemind').value, 10) || 0,
-    done: false, created_by: me
-  };
-  const file = $('sPhoto').files[0];
-  if (file) row.photo = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
-  const { error } = await sb.from('tasks').insert(row);
-  if (error) { $('privStatus').textContent = 'Erreur : ' + error.message; return; }
-  $('sTitle').value = ''; $('sPlace').value = ''; $('sAddress').value = ''; $('sPhoto').value = '';
-  $('privStatus').textContent = 'Tâche privée ajoutée.';
-  toast('Ajoutée à ton espace privé');
-  await loadAll();
 }
 
 /* ---------- Navigation ---------- */
@@ -714,13 +709,11 @@ function bind() {
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) switchTab(b.dataset.tab); };
   $('fKind').onchange = () => $('dtFields').style.display = $('fKind').value === 'rdv' ? '' : 'none';
   $('btnAdd').onclick = addTask;
+  $('sKind').onchange = () => $('sDtFields').style.display = $('sKind').value === 'rdv' ? '' : 'none';
+  $('btnAddPriv').onclick = addPrivate;
   $('filterOwner').onclick = e => { const b = e.target.closest('button'); if (!b) return; filterOwner = b.dataset.owner; setChips($('filterOwner'), 'owner', filterOwner); render(); };
   $('mineScope').onclick = e => { const b = e.target.closest('button'); if (!b) return; mineScope = b.dataset.scope; setChips($('mineScope'), 'scope', mineScope); render(); };
   $('btnJournal').onclick = addNote;
-  $('sKind').onchange = () => $('sDtFields').style.display = $('sKind').value === 'rdv' ? '' : 'none';
-  $('btnAddPriv').onclick = addPrivate;
-  $('sDate').value = todayKey();
-  $('btnJournalTask').onclick = noteToTask;
   $('cPrev').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); render(); };
   $('cNext').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); render(); };
   $('pPrev').onclick = () => { privMonth = new Date(privMonth.getFullYear(), privMonth.getMonth() - 1, 1); render(); };
@@ -737,6 +730,7 @@ function bind() {
     if (btn.dataset.act === 'del') delTask(wrap.dataset.task);
   });
   $('fDate').value = todayKey();
+  $('sDate').value = todayKey();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
