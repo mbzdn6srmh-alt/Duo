@@ -336,7 +336,7 @@
 
     <section id="p-rem" style="display:none">
       <h2>Rappels</h2>
-      <p class="muted">Tant qu'une tâche n'est pas cochée, son rappel revient.</p>
+      <p class="muted">Tant qu'une tâche n'est pas cochée, son rappel revient. Les alertes d'ajout et de suppression passent par les mêmes notifications.</p>
       <div class="card stack">
         <div class="row"><button class="primary" id="btnNotif">Autoriser les notifications</button><button id="btnTest">Tester</button></div>
         <p class="status" id="notifStatus"></p>
@@ -362,6 +362,7 @@ let me = null, tasks = [], entries = [], tab = 'couple';
 let filterOwner = 'all', mineScope = 'assigned';
 let calMonth = new Date(), privMonth = new Date();
 let lastAlerts = {}, ticker = null, channel = null;
+let titresConnus = {};
 
 const $ = id => document.getElementById(id);
 const pad = n => n < 10 ? '0' + n : '' + n;
@@ -390,11 +391,21 @@ function isLate(t) {
   return Date.now() - new Date(t.created_at).getTime() > 86400000;
 }
 
+/* ---------- Notifications ---------- */
+function notifier(titre, corps) {
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try { new Notification(titre, { body: corps, tag: 'duo-info' }); } catch (e) {}
+  }
+  toast(titre);
+}
+
 /* ---------- Chargement ---------- */
 async function loadAll() {
   const { data: t, error: e1 } = await sb.from('tasks').select('*').order('created_at', { ascending: false });
   if (e1) { toast('Erreur : ' + e1.message); return; }
   tasks = t || [];
+  titresConnus = {};
+  tasks.forEach(x => { titresConnus[x.id] = x.title; });
   await loadNotes();
   render();
 }
@@ -412,10 +423,26 @@ function startRealtime() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, payload => {
       const row = payload.new || payload.old;
       if (!row) return;
-      if (payload.eventType === 'DELETE') tasks = tasks.filter(t => t.id !== row.id);
-      else {
+      const auteur = (payload.eventType === 'DELETE' ? (payload.old || {}).created_by : (payload.new || {}).created_by) || null;
+      const autre = auteur && auteur !== me;
+      const qui = autre ? PEOPLE[auteur] : '';
+
+      if (payload.eventType === 'DELETE') {
+        const titre = titresConnus[row.id] || 'une tâche';
+        delete titresConnus[row.id];
+        tasks = tasks.filter(t => t.id !== row.id);
+        if (autre) notifier(qui + ' a supprimé : ' + titre, 'Suppression dans l\'espace couple');
+      } else {
         const i = tasks.findIndex(t => t.id === row.id);
+        const nouveau = i < 0;
+        const avant = (payload.old || {}).done;
         if (i >= 0) tasks[i] = row; else tasks.unshift(row);
+        titresConnus[row.id] = row.title;
+        if (autre && row.scope !== 'private') {
+          if (nouveau) notifier(qui + ' a ajouté : ' + row.title, 'Nouvelle tâche dans l\'espace couple');
+          else if (avant !== undefined && avant !== row.done) notifier(qui + (row.done ? ' a coché : ' : ' a décoché : ') + row.title, 'Espace couple');
+          else notifier(qui + ' a modifié : ' + row.title, 'Espace couple');
+        }
       }
       $('syncText').textContent = 'synchronisé';
       $('syncDot').className = 'dot';
@@ -692,7 +719,7 @@ async function login(who) {
 function logout() {
   if (channel) sb.removeChannel(channel);
   if (ticker) clearInterval(ticker);
-  me = null; tasks = []; entries = [];
+  me = null; tasks = []; entries = []; titresConnus = {};
   $('app').style.display = 'none';
   $('auth').style.display = '';
   $('authStatus').textContent = 'Déconnecté(e).';
@@ -720,7 +747,7 @@ function bind() {
   $('pNext').onclick = () => { privMonth = new Date(privMonth.getFullYear(), privMonth.getMonth() + 1, 1); render(); };
   $('btnNotif').onclick = () => {
     if (typeof Notification === 'undefined') { $('notifStatus').textContent = 'Indisponible ici.'; return; }
-    Notification.requestPermission().then(p => $('notifStatus').textContent = p === 'granted' ? 'Notifications autorisées.' : 'Refusées — le rappel s\'affichera dans l\'appli.');
+    Notification.requestPermission().then(p => $('notifStatus').textContent = p === 'granted' ? 'Notifications autorisées — ajouts et suppressions inclus.' : 'Refusées — les alertes s\'afficheront dans l\'appli.');
   };
   $('btnTest').onclick = () => { const t = tasks.find(x => x.remind > 0 && !x.done); if (t) { fire(t); $('notifStatus').textContent = 'Test envoyé.'; } else { $('notifStatus').textContent = 'Aucune tâche avec rappel.'; } };
   document.addEventListener('click', e => {
@@ -739,3 +766,4 @@ checkSpace();
 </script>
 </body>
 </html>
+
