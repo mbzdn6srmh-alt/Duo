@@ -404,7 +404,9 @@ function isLate(t) {
 
 /* ---------- Notifications locales ---------- */
 function notifier(titre, corps) {
-  if (window.OS) { try { window.OS.Notifications.display?.(corps); } catch (e) {} }
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try { new Notification(titre, { body: corps, tag: 'duo-info' }); } catch (e) {}
+  }
   toast(titre);
 }
 
