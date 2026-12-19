@@ -7,16 +7,14 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#8b5cf6">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Duo">
-<link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     color-scheme: light;
     --brand: #8b5cf6;
     --bg: #f6f4fb; --surface: #fff; --text: #1d1a2b; --muted: #6f6a85;
-    --border: #e6e1f2; --radius: 16px; --good: #16a34a; --warn: #f59e0b; --bad: #e11d48;
+    --border: #e6e1f2; --good: #16a34a; --bad: #e11d48;
     --marine: #e0568f; --lucas: #3b82f6;
     --shadow: 0 1px 2px rgba(29,26,43,.05), 0 8px 24px -12px rgba(70,40,140,.22);
   }
@@ -42,16 +40,11 @@
   .wrap { max-width: 1120px; margin: 0 auto; padding: 1.1rem; }
   .stack > * + * { margin-top: .8rem; }
   .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
-  .card {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 18px; padding: 1.1rem; box-shadow: var(--shadow);
-  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.1rem; box-shadow: var(--shadow); }
   .split { display: grid; gap: 1.1rem; grid-template-columns: 1fr; }
   @media (min-width: 900px) { .split.two { grid-template-columns: 1fr 1fr; align-items: start; } }
   label.field { display: block; font-size: .85rem; color: var(--muted); font-weight: 600; }
-  label.field input, label.field select, label.field textarea {
-    display: block; width: 100%; margin-top: .3rem; font-weight: 400;
-  }
+  label.field input, label.field select, label.field textarea { display: block; width: 100%; margin-top: .3rem; font-weight: 400; }
   input[type=text], input[type=password], input[type=date], input[type=time], select, textarea {
     font-family: inherit; font-size: 1rem; color: var(--text); background: var(--bg);
     border: 1px solid var(--border); border-radius: 11px; padding: .55rem .7rem; width: 100%;
@@ -82,7 +75,7 @@
   }
   .who { margin-left: auto; display: flex; align-items: center; gap: .6rem; font-size: .84rem; flex-wrap: wrap; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent); }
-  .dot.off { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 22%, transparent); }
+  .dot.off { background: #f59e0b; box-shadow: 0 0 0 3px color-mix(in srgb, #f59e0b 22%, transparent); }
   nav.tabs { display: flex; gap: .3rem; overflow-x: auto; padding: .2rem 1.1rem .6rem; max-width: 1120px; margin: 0 auto; scrollbar-width: none; }
   nav.tabs::-webkit-scrollbar { display: none; }
   nav.tabs button { border-color: transparent; background: transparent; color: var(--muted); white-space: nowrap; }
@@ -97,10 +90,7 @@
     box-shadow: var(--shadow); overflow: hidden;
   }
   .task + .task { margin-top: .55rem; }
-  .task::before {
-    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
-    background: linear-gradient(var(--brand), var(--marine));
-  }
+  .task::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(var(--brand), var(--marine)); }
   .task.own-marine::before { background: var(--marine); }
   .task.own-lucas::before { background: var(--lucas); }
   .task.done { opacity: .6; box-shadow: none; }
@@ -117,10 +107,7 @@
   .pill.marine { background: color-mix(in srgb, var(--marine) 16%, transparent); color: var(--marine); border-color: transparent; }
   .pill.lucas { background: color-mix(in srgb, var(--lucas) 16%, transparent); color: var(--lucas); border-color: transparent; }
   .pill.urgent { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); border-color: transparent; }
-  .tick {
-    width: 30px; height: 30px; min-width: 30px; border-radius: 50%; padding: 0;
-    border: 2px solid var(--border); background: var(--surface);
-  }
+  .tick { width: 30px; height: 30px; min-width: 30px; border-radius: 50%; padding: 0; border: 2px solid var(--border); background: var(--surface); }
   .tick[aria-pressed=true] { background: var(--good); border-color: var(--good); }
   .tick[aria-pressed=true]::after { content: "✓"; color: #fff; font-size: 1rem; }
   .grid-mini { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
@@ -157,9 +144,9 @@
     <p class="muted">Chacun son espace privé, et un espace commun pour tout ce qu'on organise ensemble.</p>
   </div>
   <div class="card stack">
-        <div id="authSetup" style="display:none">
+    <div id="authSetup" style="display:none">
       <h3>Choisis ton mot de passe</h3>
-      <p class="muted">C'est la première fois que cet espace est utilisé. Choisis un mot de passe (4 caractères minimum) : il ne sera demandé qu'à toi.</p>
+      <p class="muted">Première utilisation. Choisis un mot de passe (4 caractères minimum) : il ne sera demandé qu'à toi.</p>
       <div class="chips" id="whoChips">
         <button class="chip" data-who="marine" aria-pressed="true">Marine</button>
         <button class="chip" data-who="lucas" aria-pressed="false">Lucas</button>
@@ -173,14 +160,6 @@
         <button class="chip" data-who="lucas" aria-pressed="false">Lucas</button>
       </div>
       <label class="field" style="margin-top:.8rem">Mon mot de passe<input type="password" id="loginCode" placeholder="••••"></label>
-      <div class="row" style="margin-top:.7rem"><button class="primary" id="btnLogin">Se connecter</button></div>
-    </div>
-    <div id="authLogin" style="display:none">
-      <div class="chips" id="whoChips">
-        <button class="chip" data-who="marine" aria-pressed="true">Marine</button>
-        <button class="chip" data-who="lucas" aria-pressed="false">Lucas</button>
-      </div>
-      <label class="field" style="margin-top:.8rem">Code du couple<input type="password" id="loginCode" placeholder="••••"></label>
       <div class="row" style="margin-top:.7rem"><button class="primary" id="btnLogin">Se connecter</button></div>
     </div>
     <p class="status" id="authStatus"></p>
@@ -329,10 +308,10 @@
 </section>
 
 <script>
-/* ====== TES DEUX CLÉS SUPABASE — À REMPLACER ====== */
-const SUPABASE_URL  = "https://urfzvhacmtwpwbfciehh.supabase.co";
-const SUPABASE_ANON = "sb_publishable_5xJqXRm_sJuwf2uhH2uesQ_lJaMYUui";
-/* ================================================= */
+/* ====== TES DEUX CLÉS SUPABASE ====== */
+const SUPABASE_URL  = "COLLE_TON_URL_ICI";
+const SUPABASE_ANON = "COLLE_TA_CLE_PUBLISHABLE_ICI";
+/* =================================== */
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
@@ -377,9 +356,13 @@ async function loadAll() {
   const { data: t, error: e1 } = await sb.from('tasks').select('*').order('created_at', { ascending: false });
   if (e1) { toast('Erreur : ' + e1.message); return; }
   tasks = t || [];
-  const { data: n } = await sb.from('notes').select('*').eq('owner', me).order('created_at', { ascending: false });
-  entries = n || [];
+  await loadNotes();
   render();
+}
+async function loadNotes() {
+  const { data } = await sb.from('notes').select('*').eq('owner', me).order('created_at', { ascending: false });
+  entries = data || [];
+  renderJournal();
 }
 
 /* ---------- Temps réel ---------- */
@@ -400,14 +383,9 @@ function startRealtime() {
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'notes', filter: 'owner=eq.' + me }, () => loadNotes())
     .subscribe(s => {
-      $('syncText').textContent = s === 'SUBSCRIBED' ? 'synchronisé' : s.toLowerCase();
+      $('syncText').textContent = s === 'SUBSCRIBED' ? 'synchronisé' : String(s).toLowerCase();
       $('syncDot').className = s === 'SUBSCRIBED' ? 'dot' : 'dot off';
     });
-}
-async function loadNotes() {
-  const { data } = await sb.from('notes').select('*').eq('owner', me).order('created_at', { ascending: false });
-  entries = data || [];
-  renderJournal();
 }
 
 /* ---------- Rendu ---------- */
@@ -438,7 +416,7 @@ function render() {
   let list = common;
   if (filterOwner === 'mine') list = list.filter(t => t.owner === me || t.owner === 'both');
   else if (filterOwner !== 'all') list = list.filter(t => t.owner === filterOwner || t.owner === 'both');
-  list = list.slice().sort((a, b) => (a.done - b.done) || (a.kind === 'rdv' ? -1 : 1) || 0);
+  list = list.slice().sort((a, b) => (a.done - b.done) || (a.kind === 'rdv' ? -1 : 1));
   $('coupleList').innerHTML = list.length
     ? list.map(t => taskHtml(t, true)).join('')
     : '<p class="empty">Aucune tâche commune pour l\'instant.</p>';
@@ -465,6 +443,7 @@ function render() {
 }
 
 function renderJournal() {
+  if (!me) return;
   $('jTitle').textContent = 'Mon journal privé — ' + PEOPLE[me];
   $('jList').innerHTML = entries.length
     ? entries.map(e => '<div class="journal-entry"><time>' + esc(fmtDay(key(new Date(e.created_at)))) + ' ' + esc(fmtTime(e.created_at)) + '</time><strong>' + esc(e.title || 'Sans titre') + '</strong><p style="margin:.2rem 0 0">' + esc(e.body) + '</p></div>').join('')
@@ -560,6 +539,7 @@ async function toggleTask(id) {
   if (!t) return;
   await sb.from('tasks').update({ done: !t.done, done_at: !t.done ? new Date().toISOString() : null }).eq('id', id);
   if (!t.done) delete lastAlerts[id];
+  await loadAll();
 }
 async function delTask(id) {
   const btn = document.querySelector('[data-task="' + id + '"] [data-act="del"]');
@@ -570,6 +550,7 @@ async function delTask(id) {
   }
   await sb.from('tasks').delete().eq('id', id);
   toast('Supprimée');
+  await loadAll();
 }
 
 async function addNote() {
@@ -605,48 +586,65 @@ function setChips(box, attr, val) {
 /* ---------- Connexion ---------- */
 async function checkSpace() {
   const { data } = await sb.from('space').select('*').eq('id', 1);
-  if (data && data.length) { $('authLogin').style.display = ''; }
-  else { $('authSetup').style.display = ''; }
+  const l = data && data.length ? data[0] : null;
+  const manque = !l || !l.code_marine || !l.code_lucas;
+  $('authSetup').style.display = manque ? '' : 'none';
+  $('authLogin').style.display = manque ? 'none' : '';
+  $('authStatus').textContent = '';
 }
+
 async function setup() {
+  const who = $('whoChips').querySelector('[aria-pressed=true]').dataset.who;
   const code = $('setupCode').value.trim();
   if (code.length < 4) { $('authStatus').textContent = 'Au moins 4 caractères.'; return; }
-  const { error } = await sb.from('space').insert({ id: 1, code });
+  const col = who === 'marine' ? 'code_marine' : 'code_lucas';
+  const { data } = await sb.from('space').select('*').eq('id', 1);
+  const ligne = data && data.length ? data[0] : null;
+  if (ligne && ligne[col]) { $('authStatus').textContent = PEOPLE[who] + ' a déjà un mot de passe.'; return; }
+  const body = ligne ? { [col]: code } : { id: 1, code, [col]: code };
+  const { error } = ligne
+    ? await sb.from('space').update(body).eq('id', 1)
+    : await sb.from('space').insert(body);
   if (error) { $('authStatus').textContent = 'Erreur : ' + error.message; return; }
-  $('authSetup').style.display = 'none';
-  $('authLogin').style.display = '';
-  $('authStatus').textContent = 'Espace créé. Choisissez qui se connecte.';
+  [...$('whoChips2').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.who === who ? 'true' : 'false'));
+  await checkSpace();
+  $('authStatus').textContent = 'Mot de passe de ' + PEOPLE[who] + ' enregistré.';
 }
+
 async function login(who) {
   const code = $('loginCode').value.trim();
+  const col = who === 'marine' ? 'code_marine' : 'code_lucas';
   const { data } = await sb.from('space').select('*').eq('id', 1);
-  if (!data || !data.length || data[0].code !== code) { $('authStatus').textContent = 'Code incorrect.'; return; }
+  const attendu = data && data.length ? data[0][col] : null;
+  if (!attendu || attendu !== code) { $('authStatus').textContent = 'Mot de passe incorrect pour ' + PEOPLE[who] + '.'; return; }
   me = who;
-  try { localStorage.setItem('duo_who', who); } catch (e) {}
   $('auth').style.display = 'none';
   $('app').style.display = '';
   $('pillMe').textContent = PEOPLE[me];
+  $('loginCode').value = '';
   await loadAll();
   startRealtime();
   if (ticker) clearInterval(ticker);
   ticker = setInterval(tick, 20000);
   setTimeout(tick, 5000);
 }
+
 function logout() {
-  try { localStorage.removeItem('duo_who'); } catch (e) {}
   if (channel) sb.removeChannel(channel);
   if (ticker) clearInterval(ticker);
   me = null; tasks = []; entries = [];
   $('app').style.display = 'none';
   $('auth').style.display = '';
   $('authStatus').textContent = 'Déconnecté(e).';
+  checkSpace();
 }
 
 /* ---------- Branchements ---------- */
 function bind() {
   $('btnSetup').onclick = setup;
-  $('btnLogin').onclick = () => login($('whoChips').querySelector('[aria-pressed=true]').dataset.who);
+  $('btnLogin').onclick = () => login($('whoChips2').querySelector('[aria-pressed=true]').dataset.who);
   $('whoChips').onclick = e => { const b = e.target.closest('button'); if (b) setChips($('whoChips'), 'who', b.dataset.who); };
+  $('whoChips2').onclick = e => { const b = e.target.closest('button'); if (b) setChips($('whoChips2'), 'who', b.dataset.who); };
   $('btnLogout').onclick = logout;
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) switchTab(b.dataset.tab); };
   $('fKind').onchange = () => $('dtFields').style.display = $('fKind').value === 'rdv' ? '' : 'none';
@@ -663,7 +661,7 @@ function bind() {
     if (typeof Notification === 'undefined') { $('notifStatus').textContent = 'Indisponible ici.'; return; }
     Notification.requestPermission().then(p => $('notifStatus').textContent = p === 'granted' ? 'Notifications autorisées.' : 'Refusées — le rappel s\'affichera dans l\'appli.');
   };
-  $('btnTest').onclick = () => { const t = tasks.find(x => x.remind > 0 && !x.done); if (t) { fire(t); $('notifStatus').textContent = 'Test envoyé.'; } };
+  $('btnTest').onclick = () => { const t = tasks.find(x => x.remind > 0 && !x.done); if (t) { fire(t); $('notifStatus').textContent = 'Test envoyé.'; } else { $('notifStatus').textContent = 'Aucune tâche avec rappel.'; } };
   document.addEventListener('click', e => {
     const btn = e.target.closest('button[data-act]'); if (!btn) return;
     const wrap = btn.closest('[data-task]'); if (!wrap) return;
