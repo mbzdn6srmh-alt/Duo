@@ -471,6 +471,12 @@ function render() {
   $('mineTitle').textContent = mineScope === 'private' ? 'Mes tâches privées' : mineScope === 'common' ? 'Toutes les tâches communes' : 'Mes tâches';
   $('mineList').innerHTML = mine.length ? mine.map(t => taskHtml(t, true)).join('') : '<p class="empty">Rien ici.</p>';
 
+    const privees = tasks.filter(t => t.scope === 'private' && t.owner === me)
+    .sort((a, b) => (a.done - b.done) || 0);
+  $('privList').innerHTML = privees.length
+    ? privees.map(t => taskHtml(t, true)).join('')
+    : '<p class="empty">Aucune tâche privée.</p>';
+
   renderJournal();
   drawMonth('calCommon', 'cLabel', calMonth, 'common');
   drawMonth('calPriv', 'pLabel', privMonth, 'private');
@@ -608,6 +614,29 @@ async function noteToTask() {
   await loadAll();
 }
 
+async function addPrivate() {
+  const title = $('sTitle').value.trim();
+  if (!title) { $('privStatus').textContent = 'Donnez un titre.'; return; }
+  const kind = $('sKind').value;
+  if (kind === 'rdv' && !$('sDate').value) { $('privStatus').textContent = 'Choisissez une date.'; return; }
+  const row = {
+    title, owner: me, scope: 'private', kind,
+    due_date: kind === 'rdv' ? $('sDate').value : null,
+    due_time: kind === 'rdv' ? $('sTime').value : null,
+    place: $('sPlace').value.trim(), address: $('sAddress').value.trim(),
+    remind: parseInt($('sRemind').value, 10) || 0,
+    done: false, created_by: me
+  };
+  const file = $('sPhoto').files[0];
+  if (file) row.photo = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+  const { error } = await sb.from('tasks').insert(row);
+  if (error) { $('privStatus').textContent = 'Erreur : ' + error.message; return; }
+  $('sTitle').value = ''; $('sPlace').value = ''; $('sAddress').value = ''; $('sPhoto').value = '';
+  $('privStatus').textContent = 'Tâche privée ajoutée.';
+  toast('Ajoutée à ton espace privé');
+  await loadAll();
+}
+
 /* ---------- Navigation ---------- */
 function switchTab(name) {
   tab = name;
@@ -688,6 +717,9 @@ function bind() {
   $('filterOwner').onclick = e => { const b = e.target.closest('button'); if (!b) return; filterOwner = b.dataset.owner; setChips($('filterOwner'), 'owner', filterOwner); render(); };
   $('mineScope').onclick = e => { const b = e.target.closest('button'); if (!b) return; mineScope = b.dataset.scope; setChips($('mineScope'), 'scope', mineScope); render(); };
   $('btnJournal').onclick = addNote;
+  $('sKind').onchange = () => $('sDtFields').style.display = $('sKind').value === 'rdv' ? '' : 'none';
+  $('btnAddPriv').onclick = addPrivate;
+  $('sDate').value = todayKey();
   $('btnJournalTask').onclick = noteToTask;
   $('cPrev').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); render(); };
   $('cNext').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); render(); };
