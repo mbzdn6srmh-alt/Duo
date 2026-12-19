@@ -339,7 +339,7 @@
 
     <section id="p-rem" style="display:none">
       <h2>Rappels</h2>
-      <p class="muted">Les rappels serveur arrivent quand l'abonnement est actif. Le bouton « Ajouter à mon calendrier » sur chaque tâche datée pose une alarme Apple qui sonne à coup sûr.</p>
+      <p class="muted">Sur iPhone, l'abonnement ne fonctionne que dans l'appli ouverte depuis son icône de l'écran d'accueil. Le bouton « Ajouter à mon calendrier » sur chaque tâche datée pose une alarme Apple qui sonne à coup sûr.</p>
       <div class="card stack">
         <div class="row"><button class="primary" id="btnNotif">Autoriser les notifications</button><button id="btnTest">Tester un rappel maintenant</button></div>
         <p class="status" id="notifStatus"></p>
@@ -847,8 +847,13 @@ function bind() {
   $('btnNotif').onclick = async () => {
     if (window.OS) {
       try {
-        await window.OS.Notifications.requestPermission();
         await window.OS.User.PushSubscription.optIn();
+        await window.OS.Notifications.requestPermission();
+        const id = await window.OS.User.PushSubscription.id;
+        $('notifStatus').textContent = id
+          ? 'Abonnement actif sur cet appareil.'
+          : 'Abonnement non créé — réessayez.';
+        return;
       } catch (e) {}
     }
     if (typeof Notification === 'undefined') { $('notifStatus').textContent = 'Indisponible ici.'; return; }
