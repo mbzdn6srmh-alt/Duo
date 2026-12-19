@@ -358,9 +358,13 @@ const ONESIGNAL_APP_ID = "6c1d9f70-7f9f-4d81-9525-23c201a37ee2";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
-window.OneSignalDeferred = window.OneSignalDeferred || [];
-OneSignalDeferred.push(async function (OneSignal) {
-  await OneSignal.init({ appId: ONESIGNAL_APP_ID, allowLocalhostAsSecureOrigin: true });
+window.OneSignalDeferred.push(async function (OneSignal) {
+  await OneSignal.init({
+    appId: ONESIGNAL_APP_ID,
+    allowLocalhostAsSecureOrigin: true,
+    serviceWorkerPath: 'OneSignalSDKWorker.js',
+    serviceWorkerParam: { scope: '/' }
+  });
   window.OS = OneSignal;
 });
 
