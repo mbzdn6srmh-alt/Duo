@@ -8,7 +8,9 @@
 <meta name="theme-color" content="#8b5cf6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Duo">
+<link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <style>
   :root {
     color-scheme: light;
@@ -125,6 +127,7 @@
   .journal-entry time { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .empty { color: var(--muted); font-size: .9rem; padding: .6rem 0; }
   .status { font-size: .85rem; color: var(--muted); min-height: 1.2rem; }
+  .edit-box { margin-top: .8rem; padding-top: .8rem; border-top: 1px dashed var(--border); }
   #toast {
     position: fixed; left: 50%; transform: translateX(-50%); bottom: 1.2rem; z-index: 40;
     background: var(--text); color: var(--bg); border-radius: 999px; padding: .6rem 1.1rem;
@@ -336,9 +339,9 @@
 
     <section id="p-rem" style="display:none">
       <h2>Rappels</h2>
-      <p class="muted">Tant qu'une tâche n'est pas cochée, son rappel revient. Les alertes d'ajout et de suppression passent par les mêmes notifications.</p>
+      <p class="muted">Les rappels partent du serveur et arrivent même téléphone verrouillé. Autorisez les notifications sur chaque appareil.</p>
       <div class="card stack">
-        <div class="row"><button class="primary" id="btnNotif">Autoriser les notifications</button><button id="btnTest">Tester</button></div>
+        <div class="row"><button class="primary" id="btnNotif">Autoriser les notifications</button><button id="btnTest">Tester un rappel maintenant</button></div>
         <p class="status" id="notifStatus"></p>
       </div>
       <div id="remList" style="margin-top:1.1rem"></div>
@@ -347,12 +350,19 @@
 </section>
 
 <script>
-/* ====== TES DEUX CLÉS SUPABASE ====== */
+/* ====== TES CLÉS ====== */
 const SUPABASE_URL  = "https://urfzvhacmtwpwbfciehh.supabase.co";
 const SUPABASE_ANON = "sb_publishable_5xJqXRm_sJuwf2uhH2uesQ_lJaMYUui";
-/* =================================== */
+const ONESIGNAL_APP_ID = "6c1d9f70-7f9f-4d81-9525-23c201a37ee2";
+/* ===================== */
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function (OneSignal) {
+  await OneSignal.init({ appId: ONESIGNAL_APP_ID, allowLocalhostAsSecureOrigin: true });
+  window.OS = OneSignal;
+});
 
 const PEOPLE = { marine: 'Marine', lucas: 'Lucas' };
 const DAYS = ['dim','lun','mar','mer','jeu','ven','sam'];
@@ -363,6 +373,7 @@ let filterOwner = 'all', mineScope = 'assigned';
 let calMonth = new Date(), privMonth = new Date();
 let lastAlerts = {}, ticker = null, channel = null;
 let titresConnus = {};
+let editingId = null;
 
 const $ = id => document.getElementById(id);
 const pad = n => n < 10 ? '0' + n : '' + n;
@@ -376,7 +387,7 @@ function toast(m) {
   const t = $('toast');
   t.textContent = m; t.style.display = 'block';
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.style.display = 'none', 2600);
+  toast._t = setTimeout(() => t.style.display = 'none', 3000);
 }
 function fmtDay(k) {
   const d = new Date(k + 'T12:00:00');
@@ -391,7 +402,7 @@ function isLate(t) {
   return Date.now() - new Date(t.created_at).getTime() > 86400000;
 }
 
-/* ---------- Notifications ---------- */
+/* ---------- Notifications locales (appli ouverte) ---------- */
 function notifier(titre, corps) {
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try { new Notification(titre, { body: corps, tag: 'duo-info' }); } catch (e) {}
@@ -472,7 +483,34 @@ function taskHtml(t, canEdit) {
   h += '<div class="t-main"><p class="t-title">' + esc(t.title) + '</p><p class="t-meta">' + meta.join('') + '</p>';
   if (t.address) h += '<p class="t-addr"><a href="https://maps.google.com/?q=' + encodeURIComponent(t.address) + '" target="_blank" rel="noopener">' + esc(t.address) + '</a></p>';
   if (t.photo) h += '<img class="t-photo" src="' + t.photo + '" alt="">';
-  if (canEdit) h += '<div class="row" style="margin-top:.5rem"><button data-act="del">Supprimer</button></div>';
+
+  if (canEdit) {
+    h += '<div class="row" style="margin-top:.5rem"><button data-act="edit">Modifier</button><button class="danger" data-act="del">Supprimer</button></div>';
+    if (editingId === t.id) {
+      h += '<div class="edit-box stack">'
+        + '<label class="field">Titre<input type="text" id="eTitle" value="' + esc(t.title) + '"></label>'
+        + (t.scope === 'common' ? '<label class="field">Attribuée à<select id="eOwner">'
+            + '<option value="marine"' + (t.owner === 'marine' ? ' selected' : '') + '>Marine</option>'
+            + '<option value="lucas"' + (t.owner === 'lucas' ? ' selected' : '') + '>Lucas</option>'
+            + '<option value="both"' + (t.owner === 'both' ? ' selected' : '') + '>Les deux</option>'
+            + '</select></label>' : '')
+        + '<label class="field">Type<select id="eKind">'
+          + '<option value="libre"' + (t.kind === 'libre' ? ' selected' : '') + '>Sans horaire précis</option>'
+          + '<option value="rdv"' + (t.kind === 'rdv' ? ' selected' : '') + '>Rendez-vous à une heure précise</option>'
+        + '</select></label>'
+        + '<div class="split two">'
+          + '<label class="field">Date<input type="date" id="eDate" value="' + (t.due_date || '') + '"></label>'
+          + '<label class="field">Heure<input type="time" id="eTime" value="' + (t.due_time || '09:00') + '"></label>'
+        + '</div>'
+        + '<label class="field">Lieu<input type="text" id="ePlace" value="' + esc(t.place || '') + '"></label>'
+        + '<label class="field">Adresse<input type="text" id="eAddress" value="' + esc(t.address || '') + '"></label>'
+        + '<label class="field">Rappel<select id="eRemind">'
+          + [0,15,30,60,180].map(v => '<option value="' + v + '"' + (Number(t.remind) === v ? ' selected' : '') + '>' + (v === 0 ? 'Aucun' : 'Toutes les ' + v + ' min') + '</option>').join('')
+        + '</select></label>'
+        + '<div class="row"><button class="primary" data-act="save">Enregistrer</button><button data-act="cancel">Annuler</button></div>'
+      + '</div>';
+    }
+  }
   h += '</div></div>';
   return h;
 }
@@ -557,17 +595,17 @@ function renderReminders() {
   $('remList').innerHTML = act.length ? act.map(t => taskHtml(t, false)).join('') : '<p class="empty">Aucun rappel actif.</p>';
 }
 
-/* ---------- Rappels ---------- */
+/* ---------- Rappels : filet de sécurité quand l'appli est ouverte ---------- */
 function dueTime(t) {
   if (t.kind === 'rdv' && t.due_date && t.due_time) return new Date(t.due_date + 'T' + t.due_time).getTime();
-  const limit = new Date(); limit.setHours(14, 0, 0, 0);
-  return Math.min(new Date(t.created_at).getTime() + 3600000, limit.getTime());
+  return new Date(t.created_at).getTime();
 }
-function fire(t) {
+function fire(t, test) {
+  const quand = t.kind === 'rdv' && t.due_time ? 'Rendez-vous ' + t.due_time : 'À faire dès maintenant';
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-    try { new Notification('Rappel : ' + t.title, { body: t.kind === 'rdv' ? 'Rendez-vous ' + (t.due_time || '') : 'Tâche à faire — ' + ownerLabel(t.owner), tag: 'duo-' + t.id }); } catch (e) {}
+    try { new Notification((test ? 'Test — ' : 'Rappel — ') + t.title, { body: quand + ' — ' + ownerLabel(t.owner), tag: 'duo-' + t.id }); } catch (e) {}
   }
-  toast('Rappel — ' + t.title);
+  toast((test ? 'Test — rappel : ' : 'Rappel — ') + t.title);
 }
 function tick() {
   if (!me) return;
@@ -575,11 +613,14 @@ function tick() {
   tasks.forEach(t => {
     if (t.done || !t.remind) return;
     if (t.scope === 'private' && t.owner !== me) return;
-    if (now < dueTime(t)) return;
+    const due = dueTime(t);
+    if (now < due) return;
+    const dernier = t.last_remind_at ? new Date(t.last_remind_at).getTime() : due;
+    if (now - dernier < t.remind * 60000) return;
     const last = lastAlerts[t.id];
     if (last && now - last < t.remind * 60000) return;
     lastAlerts[t.id] = now;
-    fire(t);
+    fire(t, false);
   });
 }
 
@@ -627,6 +668,28 @@ async function addPrivate() {
   $('sTitle').value = ''; $('sPlace').value = ''; $('sAddress').value = ''; $('sPhoto').value = '';
   $('privStatus').textContent = 'Tâche privée ajoutée.';
   toast('Ajoutée à ton espace privé');
+  await loadAll();
+}
+
+async function saveEdit(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  const kind = $('eKind').value;
+  const maj = {
+    title: $('eTitle').value.trim() || t.title,
+    kind: kind,
+    due_date: kind === 'rdv' ? ($('eDate').value || t.due_date) : null,
+    due_time: kind === 'rdv' ? ($('eTime').value || '09:00') : null,
+    place: $('ePlace').value.trim(),
+    address: $('eAddress').value.trim(),
+    remind: parseInt($('eRemind').value, 10) || 0
+  };
+  if (t.scope === 'common' && $('eOwner')) maj.owner = $('eOwner').value;
+  const { error } = await sb.from('tasks').update(maj).eq('id', id);
+  if (error) { toast('Erreur : ' + error.message); return; }
+  editingId = null;
+  delete lastAlerts[id];
+  toast('Tâche modifiée');
   await loadAll();
 }
 
@@ -709,17 +772,18 @@ async function login(who) {
   $('app').style.display = '';
   $('pillMe').textContent = PEOPLE[me];
   $('loginCode').value = '';
+  if (window.OS) { try { await window.OS.login(me); } catch (e) {} }
   await loadAll();
   startRealtime();
   if (ticker) clearInterval(ticker);
   ticker = setInterval(tick, 20000);
-  setTimeout(tick, 5000);
+  setTimeout(tick, 3000);
 }
 
 function logout() {
   if (channel) sb.removeChannel(channel);
   if (ticker) clearInterval(ticker);
-  me = null; tasks = []; entries = []; titresConnus = {};
+  me = null; tasks = []; entries = []; titresConnus = {}; editingId = null;
   $('app').style.display = 'none';
   $('auth').style.display = '';
   $('authStatus').textContent = 'Déconnecté(e).';
@@ -745,16 +809,43 @@ function bind() {
   $('cNext').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); render(); };
   $('pPrev').onclick = () => { privMonth = new Date(privMonth.getFullYear(), privMonth.getMonth() - 1, 1); render(); };
   $('pNext').onclick = () => { privMonth = new Date(privMonth.getFullYear(), privMonth.getMonth() + 1, 1); render(); };
-  $('btnNotif').onclick = () => {
-    if (typeof Notification === 'undefined') { $('notifStatus').textContent = 'Indisponible ici.'; return; }
-    Notification.requestPermission().then(p => $('notifStatus').textContent = p === 'granted' ? 'Notifications autorisées — ajouts et suppressions inclus.' : 'Refusées — les alertes s\'afficheront dans l\'appli.');
+  $('btnNotif').onclick = async () => {
+    if (!window.OS) {
+      if (typeof Notification === 'undefined') { $('notifStatus').textContent = 'Indisponible ici.'; return; }
+      Notification.requestPermission().then(p => $('notifStatus').textContent = p === 'granted' ? 'Notifications autorisées.' : 'Refusées.');
+      return;
+    }
+    await window.OS.Notifications.requestPermission();
+    const ok = window.OS.Notifications.permission;
+    if (ok) { await window.OS.User.PushSubscription.optIn(); }
+    $('notifStatus').textContent = ok
+      ? 'Notifications activées — les rappels arriveront même téléphone verrouillé.'
+      : 'Refusées. Autorisez-les dans Réglages → Notifications → Duo, puis rouvrez l\'appli.';
   };
-  $('btnTest').onclick = () => { const t = tasks.find(x => x.remind > 0 && !x.done); if (t) { fire(t); $('notifStatus').textContent = 'Test envoyé.'; } else { $('notifStatus').textContent = 'Aucune tâche avec rappel.'; } };
+  $('btnTest').onclick = async () => {
+    if (window.OS) {
+      try {
+        const id = await window.OS.User.PushSubscription.id;
+        $('notifStatus').textContent = id
+          ? 'Appareil bien enregistré (identifiant ' + String(id).slice(0, 8) + '…). Créez une tâche avec rappel pour tester.'
+          : 'Cet appareil n\'est pas encore enregistré — appuyez sur « Autoriser les notifications ».';
+        return;
+      } catch (e) {}
+    }
+    const t = tasks.find(x => x.remind > 0 && !x.done) || tasks.find(x => !x.done);
+    if (!t) { $('notifStatus').textContent = 'Aucune tâche active à tester.'; return; }
+    fire(t, true);
+    $('notifStatus').textContent = 'Test local envoyé pour « ' + t.title + ' ».';
+  };
   document.addEventListener('click', e => {
     const btn = e.target.closest('button[data-act]'); if (!btn) return;
     const wrap = btn.closest('[data-task]'); if (!wrap) return;
-    if (btn.dataset.act === 'toggle') toggleTask(wrap.dataset.task);
-    if (btn.dataset.act === 'del') delTask(wrap.dataset.task);
+    const id = wrap.dataset.task, act = btn.dataset.act;
+    if (act === 'toggle') toggleTask(id);
+    else if (act === 'del') delTask(id);
+    else if (act === 'edit') { editingId = (editingId === id ? null : id); render(); }
+    else if (act === 'cancel') { editingId = null; render(); }
+    else if (act === 'save') saveEdit(id);
   });
   $('fDate').value = todayKey();
   $('sDate').value = todayKey();
