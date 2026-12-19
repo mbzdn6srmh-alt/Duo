@@ -1,0 +1,16 @@
+{
+  "name": "Duo — nos tâches à deux",
+  "short_name": "Duo",
+  "description": "Nos tâches partagées, nos calendriers et nos espaces privés.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f4fb",
+  "theme_color": "#8b5cf6",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
