@@ -157,11 +157,23 @@
     <p class="muted">Chacun son espace privé, et un espace commun pour tout ce qu'on organise ensemble.</p>
   </div>
   <div class="card stack">
-    <div id="authSetup" style="display:none">
-      <h3>Première installation</h3>
-      <p class="muted">Choisissez le code du couple (4 caractères minimum). Il sera demandé à chaque connexion.</p>
-      <label class="field">Code du couple<input type="password" id="setupCode" placeholder="••••"></label>
-      <div class="row" style="margin-top:.7rem"><button class="primary" id="btnSetup">Créer notre espace</button></div>
+        <div id="authSetup" style="display:none">
+      <h3>Choisis ton mot de passe</h3>
+      <p class="muted">C'est la première fois que cet espace est utilisé. Choisis un mot de passe (4 caractères minimum) : il ne sera demandé qu'à toi.</p>
+      <div class="chips" id="whoChips">
+        <button class="chip" data-who="marine" aria-pressed="true">Marine</button>
+        <button class="chip" data-who="lucas" aria-pressed="false">Lucas</button>
+      </div>
+      <label class="field" style="margin-top:.8rem">Mon mot de passe<input type="password" id="setupCode" placeholder="••••"></label>
+      <div class="row" style="margin-top:.7rem"><button class="primary" id="btnSetup">Enregistrer</button></div>
+    </div>
+    <div id="authLogin" style="display:none">
+      <div class="chips" id="whoChips2">
+        <button class="chip" data-who="marine" aria-pressed="true">Marine</button>
+        <button class="chip" data-who="lucas" aria-pressed="false">Lucas</button>
+      </div>
+      <label class="field" style="margin-top:.8rem">Mon mot de passe<input type="password" id="loginCode" placeholder="••••"></label>
+      <div class="row" style="margin-top:.7rem"><button class="primary" id="btnLogin">Se connecter</button></div>
     </div>
     <div id="authLogin" style="display:none">
       <div class="chips" id="whoChips">
