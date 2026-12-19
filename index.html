@@ -339,7 +339,7 @@
 
     <section id="p-rem" style="display:none">
       <h2>Rappels</h2>
-      <p class="muted">Les rappels partent du serveur et arrivent même téléphone verrouillé. Autorisez les notifications sur chaque appareil.</p>
+      <p class="muted">Les rappels serveur arrivent quand l'abonnement est actif. Le bouton « Ajouter à mon calendrier » sur chaque tâche datée pose une alarme Apple qui sonne à coup sûr.</p>
       <div class="card stack">
         <div class="row"><button class="primary" id="btnNotif">Autoriser les notifications</button><button id="btnTest">Tester un rappel maintenant</button></div>
         <p class="status" id="notifStatus"></p>
@@ -387,7 +387,7 @@ function toast(m) {
   const t = $('toast');
   t.textContent = m; t.style.display = 'block';
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.style.display = 'none', 3000);
+  toast._t = setTimeout(() => t.style.display = 'none', 3500);
 }
 function fmtDay(k) {
   const d = new Date(k + 'T12:00:00');
@@ -466,6 +466,40 @@ function startRealtime() {
     });
 }
 
+/* ---------- Calendrier Apple (.ics) ---------- */
+function ajouterCalendrier(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t || !t.due_date) return;
+  const heure = (t.due_time || '09:00').slice(0, 5);
+  const hh = heure.slice(0, 2), mm = heure.slice(3, 5);
+  const jour = t.due_date.replace(/-/g, '');
+  const debut = jour + 'T' + hh + mm + '00';
+  const lieu = ((t.place || '') + (t.address ? ' — ' + t.address : '')).replace(/[\n,;]/g, ' ');
+  const rythme = t.remind > 0 ? t.remind : 30;
+  const lignes = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Duo//Taches//FR', 'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    'UID:' + t.id + '@duo',
+    'DTSTAMP:' + debut,
+    'DTSTART:' + debut,
+    'DTEND:' + debut,
+    'RRULE:FREQ=MINUTELY;INTERVAL=' + rythme + ';COUNT=10',
+    'SUMMARY:' + (t.title || '').replace(/[\n,;]/g, ' '),
+    'LOCATION:' + lieu,
+    'DESCRIPTION:' + ('Tâche Duo — ' + ownerLabel(t.owner)).replace(/[\n,;]/g, ' '),
+    'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Rappel Duo', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'
+  ];
+  const blob = new Blob([lignes.join('\r\n')], { type: 'text/calendar' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (t.title || 'tache').replace(/[^a-zA-Z0-9]/g, '-').slice(0, 30) + '.ics';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast('Fichier créé — ouvrez-le pour l\'ajouter à Calendrier');
+}
+
 /* ---------- Rendu ---------- */
 function taskHtml(t, canEdit) {
   const meta = [];
@@ -483,6 +517,7 @@ function taskHtml(t, canEdit) {
   h += '<div class="t-main"><p class="t-title">' + esc(t.title) + '</p><p class="t-meta">' + meta.join('') + '</p>';
   if (t.address) h += '<p class="t-addr"><a href="https://maps.google.com/?q=' + encodeURIComponent(t.address) + '" target="_blank" rel="noopener">' + esc(t.address) + '</a></p>';
   if (t.photo) h += '<img class="t-photo" src="' + t.photo + '" alt="">';
+  if (t.due_date) h += '<div class="row" style="margin-top:.5rem"><button data-act="ics">📅 Ajouter à mon calendrier</button></div>';
 
   if (canEdit) {
     h += '<div class="row" style="margin-top:.5rem"><button data-act="edit">Modifier</button><button class="danger" data-act="del">Supprimer</button></div>';
@@ -595,7 +630,7 @@ function renderReminders() {
   $('remList').innerHTML = act.length ? act.map(t => taskHtml(t, false)).join('') : '<p class="empty">Aucun rappel actif.</p>';
 }
 
-/* ---------- Rappels : filet de sécurité quand l'appli est ouverte ---------- */
+/* ---------- Rappels locaux ---------- */
 function dueTime(t) {
   if (t.kind === 'rdv' && t.due_date && t.due_time) return new Date(t.due_date + 'T' + t.due_time).getTime();
   return new Date(t.created_at).getTime();
@@ -810,25 +845,20 @@ function bind() {
   $('pPrev').onclick = () => { privMonth = new Date(privMonth.getFullYear(), privMonth.getMonth() - 1, 1); render(); };
   $('pNext').onclick = () => { privMonth = new Date(privMonth.getFullYear(), privMonth.getMonth() + 1, 1); render(); };
   $('btnNotif').onclick = async () => {
-    if (!window.OS) {
-      if (typeof Notification === 'undefined') { $('notifStatus').textContent = 'Indisponible ici.'; return; }
-      Notification.requestPermission().then(p => $('notifStatus').textContent = p === 'granted' ? 'Notifications autorisées.' : 'Refusées.');
-      return;
+    if (window.OS) {
+      try {
+        await window.OS.Notifications.requestPermission();
+        await window.OS.User.PushSubscription.optIn();
+      } catch (e) {}
     }
-    await window.OS.Notifications.requestPermission();
-    const ok = window.OS.Notifications.permission;
-    if (ok) { await window.OS.User.PushSubscription.optIn(); }
-    $('notifStatus').textContent = ok
-      ? 'Notifications activées — les rappels arriveront même téléphone verrouillé.'
-      : 'Refusées. Autorisez-les dans Réglages → Notifications → Duo, puis rouvrez l\'appli.';
+    if (typeof Notification === 'undefined') { $('notifStatus').textContent = 'Indisponible ici.'; return; }
+    Notification.requestPermission().then(p => $('notifStatus').textContent = p === 'granted' ? 'Notifications autorisées.' : 'Refusées.');
   };
   $('btnTest').onclick = async () => {
     if (window.OS) {
       try {
         const id = await window.OS.User.PushSubscription.id;
-        $('notifStatus').textContent = id
-          ? 'Appareil bien enregistré (identifiant ' + String(id).slice(0, 8) + '…). Créez une tâche avec rappel pour tester.'
-          : 'Cet appareil n\'est pas encore enregistré — appuyez sur « Autoriser les notifications ».';
+        $('notifStatus').textContent = id ? 'Appareil enregistré.' : 'Appareil non enregistré — appuyez sur « Autoriser les notifications ».';
         return;
       } catch (e) {}
     }
@@ -843,6 +873,7 @@ function bind() {
     const id = wrap.dataset.task, act = btn.dataset.act;
     if (act === 'toggle') toggleTask(id);
     else if (act === 'del') delTask(id);
+    else if (act === 'ics') ajouterCalendrier(id);
     else if (act === 'edit') { editingId = (editingId === id ? null : id); render(); }
     else if (act === 'cancel') { editingId = null; render(); }
     else if (act === 'save') saveEdit(id);
@@ -857,4 +888,3 @@ checkSpace();
 </script>
 </body>
 </html>
-
