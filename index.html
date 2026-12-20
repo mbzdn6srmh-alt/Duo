@@ -96,6 +96,13 @@
   .jauge-legende { display: flex; gap: .9rem; flex-wrap: wrap; margin-top: .55rem; font-size: .8rem; color: var(--muted); }
   .jauge-legende b { color: var(--text); font-variant-numeric: tabular-nums; }
 
+  /* ---------- Mot d'encouragement ---------- */
+  #motiv {
+    display: none; margin-bottom: 1rem; padding: .85rem 1rem; text-align: center; font-size: .98rem; font-weight: 600; line-height: 1.45;
+    border-radius: 16px; background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--border));
+  }
+
   /* ---------- Bravo ---------- */
   #bravo {
     display: none; background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 14%, var(--surface)), color-mix(in srgb, var(--marine) 12%, var(--surface)));
@@ -213,6 +220,8 @@
     <section id="p-couple">
       <h2>Espace couple</h2>
 
+      <div id="motiv"><span id="motivTexte"></span></div>
+
       <div id="bravo">
         <span class="emo">💜</span>
         <p id="bravoTexte"></p>
@@ -259,6 +268,10 @@
           <label class="field">Adresse (facultatif)<input type="text" id="fAddress" placeholder="12 rue des Lilas, Paris"></label>
           <label class="field">Rappel
             <select id="fRemind"></select>
+          </label>
+          <label class="field">Ne pas me rappeler avant (facultatif)
+            <input type="time" id="fFrom">
+            <small style="color:var(--muted,#888)">Pour une tâche sans horaire : les rappels ne commencent pas avant cette heure. Vide = dès 8 h.</small>
           </label>
           <label class="field">Photo (facultatif)<input type="file" id="fPhoto" accept="image/*"></label>
           <div class="row"><button class="primary" id="btnAdd">Ajouter la tâche</button></div>
@@ -307,6 +320,10 @@
           <label class="field">Adresse (facultatif)<input type="text" id="sAddress" placeholder="12 rue des Lilas, Paris"></label>
           <label class="field">Rappel
             <select id="sRemind"></select>
+          </label>
+          <label class="field">Ne pas me rappeler avant (facultatif)
+            <input type="time" id="sFrom">
+            <small style="color:var(--muted,#888)">Pour une tâche sans horaire : les rappels ne commencent pas avant cette heure. Vide = dès 8 h.</small>
           </label>
           <label class="field">Photo (facultatif)<input type="file" id="sPhoto" accept="image/*"></label>
           <div class="row"><button class="primary" id="btnAddPriv">Ajouter la tâche privée</button></div>
@@ -389,18 +406,10 @@ const DAYS = ['dim','lun','mar','mer','jeu','ven','sam'];
 const MONTHS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 
 /* Petits mots quand tout est fait */
-const BRAVOS = [
-  ["Tout est fait. Tu es incroyable. 💜", "Merci d'avoir pris soin de nous deux."],
-  ["Bravo, la liste est vide !", "Je t'aime, et je le pense très fort."],
-  ["Rien ne reste. Tu peux respirer. 🌿", "Merci pour tout ce que tu portes."],
-  ["C'est fini, et c'est grâce à toi.", "Tu es la personne la plus fiable que je connaisse."],
-  ["Zéro tâche en attente. Chapeau. 🎉", "Pense à toi, maintenant. Tu l'as mérité."],
-  ["Tu as tout bouclé. 💫", "Je suis fière de nous, et surtout de toi."],
-  ["La liste est propre comme un sou neuf.", "T'aimer, c'est facile. Merci d'être là."],
-  ["Mission accomplie ! 🥳", "Maintenant, on se pose. Je m'occupe du reste."],
-  ["Tout est coché. Quel soulagement.", "Tu fais tellement pour nous, et je le vois."],
-  ["Terminé. Et bien terminé. 👏", "Je t'aime, tout simplement."]
-];
+const BRAVOS = [["Tout est fait. Tu es incroyable. 💜","Merci d'avoir pris soin de nous deux."],["Bravo, la liste est vide !","Je t'aime, et je le pense très fort."],["Rien ne reste. Tu peux respirer. 🌿","Merci pour tout ce que tu portes."],["C'est fini, et c'est grâce à toi.","Tu es la personne la plus fiable que je connaisse."],["Zéro tâche en attente. Chapeau. 🎉","Pense à toi, maintenant. Tu l'as mérité."],["Tu as tout bouclé. 💫","Je suis fier(e) de nous, et surtout de toi."],["La liste est propre comme un sou neuf.","T'aimer, c'est facile. Merci d'être là."],["Mission accomplie ! 🥳","Maintenant, on se pose. Je m'occupe du reste."],["Tout est coché. Quel soulagement.","Tu fais tellement pour nous, et je le vois."],["Terminé. Et bien terminé. 👏","Je t'aime, tout simplement."],["Voilà, c'est plié ! ✨","Tu viens de nous offrir une soirée tranquille."],["Plus rien à faire. Plus rien du tout. 🛋️","Le canapé t'attend, et moi aussi."],["Tu as gagné ta journée. 🏆","Merci d'être mon équipier(ère) préféré(e)."],["Liste vidée, cœur rempli. 💗","Avec toi, même les corvées passent bien."],["Tout est fait, et tu n'as rien lâché.","C'est ça, la force tranquille. Merci."],["Et voilà, la dernière est cochée ! 🎊","Tu mérites un gros câlin, au minimum."],["Journée validée. ✅","Tu as géré, comme toujours."],["Rien à signaler, tout est fait. 🌙","Repose-toi, tu l'as bien mérité."],["Tu es une machine. Une machine adorable. 🤖💜","Merci pour tout ce que tu fais pour nous."],["On peut souffler maintenant. 🌸","Je suis tellement bien avec toi."],["Dernière tâche cochée : standing ovation. 👏👏","Tu rends notre quotidien plus léger."],["Il ne reste plus rien, à part nous deux.","Et ça, c'est déjà beaucoup."],["Tout est derrière toi, tout est devant nous. 🌅","Merci d'avoir tenu bon aujourd'hui."],["Check, check, check… et c'est tout ! ✔️","Tu es top, vraiment."],["Tu viens de transformer une to-do en victoire. 🎯","Je ne te le dis pas assez : merci."],["Journée pliée, esprit libre. 🕊️","Profite, tu n'as plus rien à prouver."],["Y a plus qu'à ne rien faire. 😌","Le plus beau métier du monde, ce soir."],["Tu as été au rendez-vous, encore une fois.","C'est ce qui fait de toi quelqu'un de précieux."],["La liste est vide, ma préférée. 💞","Tu peux être fier(ère) de toi."],["C'est bouclé, bravo champion·ne ! 🥇","Une pause, un thé, un sourire : tout est permis."],["Rideau, tout est fait. 🎭","Merci pour ta constance, elle compte énormément."],["Plus une seule tâche. Magique. 🪄","Merci d'être là, chaque jour."],["Tu viens d'alléger notre semaine. 🍃","Je t'aime, et je te le dis sans liste."],["Tout est rangé, tout est fait. 🧺","Comme quoi, à deux, ça va vite."],["Objectif atteint, sans une seule excuse. 🚀","Tu mérites le meilleur dessert."],["Fin de partie, tu as gagné. 🎮","Merci pour tout, joueur(se) de mon équipe."],["C'est tout bon. Respire un grand coup. 🌬️","Tu as bien travaillé, vraiment."],["Bravo pour cette journée complète. 🌟","Je suis très heureux(se) de te savoir à mes côtés."],["Les tâches sont finies, l'amour, lui, continue. 💕","Merci d'être toi."],["Zéro stress, zéro tâche. 🧘","Tu mérites ce calme."],["Tout est fait : tu es officiellement en repos. 🛌","Interdiction de culpabiliser."],["Tu as tout fait, même ce qui n'était pas drôle. 😅","Et ça, je ne l'oublie pas."],["La dernière case est cochée. Quelle sensation ! 😍","On est une super équipe, tu sais."],["Quelle efficacité ! 🔥","Merci d'être aussi investi(e) dans notre quotidien."],["Plus rien ne traîne. C'est beau. 🌿","Tu as pris soin de nous, encore."],["Fini pour aujourd'hui. Bravo, vraiment. 💐","Tu fais plus que ta part, et ça se voit."],["Journée de héros, terminée. 🦸","La cape peut sécher, tu peux te poser."],["Tout est coché, même les petits trucs oubliés.","Rien ne t'échappe. J'adore ça chez toi."],["Ça y est, la liste est vide. 🥹","Merci pour ton énergie, elle fait du bien."],["Tu as fait le job, et avec le sourire j'espère. 😊","Merci pour tout, mon équipe à moi."],["Tout est fait ! On fête ça ? 🍰","Tu choisis le dessert, c'est mérité."],["Mission du jour : réussie. 🎖️","Ton sérieux me touche, vraiment."],["Plus de tâche, plus d'excuse pour ne pas se câliner. 🤗","Merci d'être là."],["Pfiou ! Tout est derrière nous. 😮‍💨","Grâce à toi, ça a été facile."],["Parfait, tout est fait. 🌈","Aujourd'hui, tu as été formidable."],["C'est dans la boîte ! 📦","Tu es un(e) as de l'organisation."],["Tu as bouclé la liste, et la soirée est à toi. 🌆","Fais-toi plaisir, tout simplement."],["Une victoire de plus pour notre duo. 🥂","Je te remercie de tout mon cœur."]];
+const MOTS_DEBUT = [["Une tâche à la fois, tu vas y arriver. 💪"], ["Chaque case cochée te rapproche du canapé. 🛋️"], ["Tu as tout ce qu'il faut pour réussir aujourd'hui. ✨"], ["Pas de pression : un petit pas, puis un autre. 🌱"], ["Aujourd'hui sera une belle journée. Commence doucement. ☀️"], ["Tu gères, je le sais. 💜"], ["Respire, et attaque la plus facile d'abord. 🌿"], ["Ensemble, c'est toujours plus léger. 🤝"], ["Allez, premier coche de la journée : tu peux le faire ! ✅"], ["Tu n'as pas à tout faire d'un coup. Juste la prochaine. 🍃"], ["Une petite victoire en entraîne une autre. 🌟"], ["Ta journée, ton rythme. Je crois en toi. 💫"], ["Un café, un sourire, et c'est parti. ☕"], ["Tu es plus capable que tu ne le crois. 🔥"], ["Courage ! Le plus dur, c'est de commencer. 🚀"], ["Je suis là, même de loin. 💞"], ["Fais-le à ta façon, ce sera parfait. 🎨"], ["Doucement mais sûrement, tu avances. 🐢"]];
+const MOTS_MILIEU = [["Tu es en pleine lancée, continue ! 🚀"], ["Déjà bien avancé. Beau boulot ! 👏"], ["La moitié est faite, le reste va couler tout seul. 🌊"], ["Regarde tout ce que tu as déjà fait ! 🌟"], ["Tu tiens le bon rythme. Bravo. 💪"], ["Pas mal du tout, on continue ? 😉"], ["Ta jauge grimpe, ça se voit ! 📈"], ["Prends cinq minutes si tu veux, tu as de l'avance. 🍵"], ["Tu fais ça très bien. Merci. 💜"], ["Tu es sur la bonne voie, ne lâche pas. 🛤️"], ["Encore un peu d'énergie, et ce sera plié. ⚡"], ["Fier(e) de ce que tu as déjà accompli. 🥹"]];
+const MOTS_PRESQUE = [["Plus qu'une seule ! Tu y es presque. 🏁"], ["Une dernière et c'est fini. Allez ! 💥"], ["La ligne d'arrivée est là, juste là. 🎯"], ["Dernier effort, ensuite tu te reposes. 🌙"], ["Une seule tâche te sépare du repos. 😌"], ["Tu y es presque, je le sens ! 🔥"], ["Le bout du tunnel, une dernière tâche ! 🌅"], ["Plus qu'une et tu as tout fait ! ✨"]];
 let dernierBravo = -1;
 let cacheBravo = null;
 let bravoPourMoi = false; /* le petit mot ne s'affiche que chez celui ou celle qui coche la dernière tâche */
@@ -486,7 +495,7 @@ function startRealtime() {
         const i = tasks.findIndex(t => t.id === row.id);
         const nouveau = i < 0;
         const avant = ancien ? ancien.done : undefined;
-        const champs = ['title','owner','kind','due_date','due_time','place','address','remind','remind_before','photo'];
+        const champs = ['title','owner','kind','due_date','due_time','place','address','remind','remind_before','remind_from','photo'];
         const vraiChangement = !ancien || champs.some(k => (ancien[k] ?? null) !== (row[k] ?? null));
         if (i >= 0) tasks[i] = row; else tasks.unshift(row);
         titresConnus[row.id] = row.title;
@@ -549,6 +558,7 @@ function taskHtml(t, canEdit) {
   if (t.scope === 'private') meta.push('<span class="pill">Privée</span>');
   if (t.kind === 'rdv' && t.due_date) meta.push('<span>' + esc(fmtDay(t.due_date)) + ' à ' + esc(t.due_time || '—') + '</span>');
   if (t.remind) meta.push('<span>' + (t.done ? 'rappel arrêté' : 'rappel / ' + dureeTxt(Number(t.remind))) + '</span>');
+  if (t.kind !== 'rdv' && t.remind_from && !t.done) meta.push('<span>rappels dès ' + esc(t.remind_from.slice(0, 5)) + '</span>');
   if (t.kind === 'rdv' && Number(t.remind_before) > 0 && !t.done) meta.push('<span>1er rappel ' + dureeTxt(Number(t.remind_before)) + ' avant</span>');
   if (isLate(t)) meta.push('<span class="pill urgent">En retard</span>');
   if (t.place) meta.push('<span class="pill">📍 ' + esc(t.place) + '</span>');
@@ -580,6 +590,7 @@ function taskHtml(t, canEdit) {
         + '<label class="field">Adresse<input type="text" id="eAddress" value="' + esc(t.address || '') + '"></label>'
         + '<label class="field">Rappel<select id="eRemind">' + optionsRythme(t.remind) + '</select></label>'
         + '<label class="field">Premier rappel (rendez-vous)<select id="eBefore">' + optionsAvant(t.remind_before) + '</select></label>'
+        + '<label class="field">Ne pas rappeler avant (tâche sans horaire)<input type="time" id="eFrom" value="' + esc((t.remind_from || '').slice(0, 5)) + '"></label>'
         + '<div class="row"><button class="primary" data-act="save">Enregistrer</button><button data-act="cancel">Annuler</button></div>'
       + '</div>';
     }
@@ -588,13 +599,29 @@ function taskHtml(t, canEdit) {
   return h;
 }
 
+function afficherMotiv(restent, pc) {
+  const bloc = $('motiv');
+  if (!restent) { bloc.style.display = 'none'; return; }
+  const pool = restent === 1 ? MOTS_PRESQUE : (pc >= 50 ? MOTS_MILIEU : MOTS_DEBUT);
+  const d = new Date();
+  /* change toutes les 2 h : un mot différent au fil de la journée, stable entre deux affichages */
+  const graine = d.getFullYear() * 1000 + Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 0)) / 86400000) + Math.floor(d.getHours() / 2) * 7 + (me === 'lucas' ? 3 : 0) + restent;
+  const mot = pool[(graine * 2654435761 >>> 0) % pool.length][0];
+  $('motivTexte').textContent = mot;
+  bloc.style.display = 'block';
+}
 function afficherBravo(toutFait) {
   const bloc = $('bravo');
   if (!toutFait) bravoPourMoi = false;
   if (!toutFait || !bravoPourMoi) { bloc.style.display = 'none'; cacheBravo = null; return; }
   if (!cacheBravo) {
-    let i = Math.floor(Math.random() * BRAVOS.length);
-    if (i === dernierBravo) i = (i + 1) % BRAVOS.length;
+    let vus = [];
+    try { vus = JSON.parse(localStorage.getItem('duoBravosVus') || '[]'); } catch (e) {}
+    let libres = BRAVOS.map((_, k) => k).filter(k => !vus.includes(k));
+    if (!libres.length) { vus = []; libres = BRAVOS.map((_, k) => k); }
+    const i = libres[Math.floor(Math.random() * libres.length)];
+    vus.push(i);
+    try { localStorage.setItem('duoBravosVus', JSON.stringify(vus)); } catch (e) {}
     dernierBravo = i;
     cacheBravo = BRAVOS[i];
   }
@@ -619,6 +646,7 @@ function render() {
   $('jauge').style.display = common.length ? '' : 'none';
 
   afficherBravo(common.length > 0 && restent === 0);
+  afficherMotiv(restent, pc);
 
   let list = common;
   if (filterOwner === 'mine') list = list.filter(t => t.owner === me || t.owner === 'both');
@@ -693,7 +721,9 @@ function renderReminders() {
 /* ---------- Rappels locaux ---------- */
 function dueTime(t) {
   if (t.kind === 'rdv' && t.due_date && t.due_time) return new Date(t.due_date + 'T' + t.due_time).getTime() - (Number(t.remind_before) || 0) * 60000;
-  return new Date(t.created_at).getTime();
+  let d = new Date(t.created_at).getTime();
+  if (t.remind_from) { const [h, m] = t.remind_from.split(':'); const j = new Date(); j.setHours(+h, +m || 0, 0, 0); if (j.getTime() > d) d = j.getTime(); }
+  return d;
 }
 function fire(t, test) {
   const quand = t.kind === 'rdv' && t.due_time ? 'Rendez-vous ' + t.due_time : 'À faire dès maintenant';
@@ -732,6 +762,7 @@ async function addTask() {
     place: $('fPlace').value.trim(), address: $('fAddress').value.trim(),
     remind: parseInt($('fRemind').value, 10) || 0,
     remind_before: kind === 'rdv' ? (parseInt($('fBefore').value, 10) || 0) : 0,
+    remind_from: kind === 'rdv' ? null : ($('fFrom').value || null),
     done: false, created_by: me, updated_by: me
   };
   const file = $('fPhoto').files[0];
@@ -756,6 +787,7 @@ async function addPrivate() {
     place: $('sPlace').value.trim(), address: $('sAddress').value.trim(),
     remind: parseInt($('sRemind').value, 10) || 0,
     remind_before: kind === 'rdv' ? (parseInt($('sBefore').value, 10) || 0) : 0,
+    remind_from: kind === 'rdv' ? null : ($('sFrom').value || null),
     done: false, created_by: me, updated_by: me
   };
   const file = $('sPhoto').files[0];
@@ -781,6 +813,7 @@ async function saveEdit(id) {
     address: $('eAddress').value.trim(),
     remind: parseInt($('eRemind').value, 10) || 0,
     remind_before: kind === 'rdv' ? (parseInt($('eBefore').value, 10) || 0) : 0,
+    remind_from: kind === 'rdv' ? null : ($('eFrom').value || null),
     last_remind_at: null,
     updated_by: me
   };
@@ -909,6 +942,11 @@ function remplirDurees() {
 }
 function bind() {
   remplirDurees();
+  setInterval(() => {
+    if (!me) return;
+    const c = tasks.filter(t => t.scope === 'common'); const f = c.filter(t => t.done).length;
+    afficherMotiv(c.length - f, c.length ? Math.round(f / c.length * 100) : 0);
+  }, 600000);
   $('btnSetup').onclick = setup;
   $('btnLogin').onclick = () => login($('whoChips2').querySelector('[aria-pressed=true]').dataset.who);
   $('whoChips').onclick = e => { const b = e.target.closest('button'); if (b) setChips($('whoChips'), 'who', b.dataset.who); };
