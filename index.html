@@ -76,6 +76,10 @@
   }
   .who { margin-left: auto; display: flex; align-items: center; gap: .6rem; font-size: .84rem; flex-wrap: wrap; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent); }
+  .btn-refresh { border: 1px solid var(--border); background: var(--surface); color: var(--brand); width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; line-height: 1; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .btn-refresh.tourne { animation: tourne .8s linear infinite; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  #tirer { position: fixed; top: 0; left: 50%; transform: translate(-50%, -60px); z-index: 60; background: var(--surface); color: var(--brand); border: 1px solid var(--border); border-radius: 999px; padding: .35rem .8rem; font-size: .85rem; box-shadow: var(--shadow); transition: transform .15s; pointer-events: none; }
   .dot.off { background: #f59e0b; box-shadow: 0 0 0 3px color-mix(in srgb, #f59e0b 22%, transparent); }
   nav.tabs { display: flex; gap: .3rem; overflow-x: auto; padding: .2rem 1.1rem .6rem; max-width: 1120px; margin: 0 auto; scrollbar-width: none; }
   nav.tabs::-webkit-scrollbar { display: none; }
@@ -219,11 +223,13 @@ try { var __t = localStorage.getItem('duoTheme'); if (__t) document.documentElem
   </div>
 </section>
 
+<div id="tirer">↓ Tire pour actualiser</div>
 <section id="app" style="display:none">
   <div class="topbar">
     <div class="inner">
       <span class="logo">Bb t'as fait ?</span>
       <div class="who">
+        <button id="btnRefresh" class="btn-refresh" title="Actualiser" aria-label="Actualiser">↻</button>
         <span class="dot" id="syncDot"></span>
         <span class="muted" id="syncText">connexion…</span>
         <span class="pill" id="pillMe">—</span>
@@ -262,6 +268,7 @@ try { var __t = localStorage.getItem('duoTheme'); if (__t) document.documentElem
           <span><b id="jFaites">0</b> faites</span>
           <span><b id="jRestent">0</b> restantes</span>
           <span><b id="jRetard">0</b> en retard</span>
+          <span id="jVenirBloc" style="display:none"><b id="jVenir">0</b> à venir (les jours suivants)</span>
         </div>
       </div>
 
@@ -530,6 +537,43 @@ async function loadNotes() {
   renderJournal();
 }
 
+/* ---------- Actualiser ---------- */
+let rafraichissement = false;
+async function rafraichir(silencieux) {
+  if (!me || rafraichissement) return;
+  rafraichissement = true;
+  const b = $('btnRefresh'); if (b) b.classList.add('tourne');
+  try {
+    await loadAll();
+    startRealtime();
+    if (!silencieux) toast('À jour ✓');
+  } catch (e) { if (!silencieux) toast('Impossible d\'actualiser'); }
+  setTimeout(() => { if (b) b.classList.remove('tourne'); rafraichissement = false; }, 500);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rafraichir(true); });
+window.addEventListener('pageshow', () => rafraichir(true));
+window.addEventListener('online', () => rafraichir(true));
+/* tirer vers le bas pour actualiser */
+(function () {
+  let y0 = null, dy = 0;
+  const ind = () => document.getElementById('tirer');
+  window.addEventListener('touchstart', e => { y0 = (window.scrollY <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    const i = ind(); if (!i) return;
+    if (dy > 10 && window.scrollY <= 0) {
+      i.style.transform = 'translate(-50%, ' + Math.min(dy / 2, 60) + 'px)';
+      i.textContent = dy > 90 ? '↑ Relâche pour actualiser' : '↓ Tire pour actualiser';
+    } else i.style.transform = 'translate(-50%, -60px)';
+  }, { passive: true });
+  window.addEventListener('touchend', () => {
+    const i = ind(); if (i) i.style.transform = 'translate(-50%, -60px)';
+    if (y0 !== null && dy > 90) rafraichir(false);
+    y0 = null; dy = 0;
+  }, { passive: true });
+})();
+
 /* ---------- Temps réel ---------- */
 function startRealtime() {
   if (channel) sb.removeChannel(channel);
@@ -707,6 +751,8 @@ function render() {
   $('jFaites').textContent = faites;
   $('jRestent').textContent = restent;
   $('jRetard').textContent = retard;
+  const venir = common.length - actives.length;
+  $('jVenir').textContent = venir; $('jVenirBloc').style.display = venir ? '' : 'none';
   $('jauge').style.display = common.length ? '' : 'none';
 
   afficherBravo(actives.length > 0 && restent === 0);
@@ -1056,6 +1102,7 @@ function bind() {
     const c = tasks.filter(t => t.scope === 'common'); const f = c.filter(t => t.done).length;
     afficherMotiv(c.length - f, c.length ? Math.round(f / c.length * 100) : 0);
   }, 600000);
+  $('btnRefresh').onclick = () => rafraichir(false);
   $('btnSetup').onclick = setup;
   $('btnLogin').onclick = () => login($('whoChips2').querySelector('[aria-pressed=true]').dataset.who);
   $('whoChips').onclick = e => { const b = e.target.closest('button'); if (b) setChips($('whoChips'), 'who', b.dataset.who); };
