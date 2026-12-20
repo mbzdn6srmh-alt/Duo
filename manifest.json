@@ -1,6 +1,6 @@
 {
-  "name": "Duo — nos tâches à deux",
-  "short_name": "Duo",
+  "name": "Bb t'as fait ?",
+  "short_name": "Bb t'as fait ?",
   "description": "Nos tâches partagées, nos calendriers et nos espaces privés.",
   "start_url": "./index.html",
   "scope": "./",
