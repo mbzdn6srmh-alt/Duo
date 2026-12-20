@@ -96,6 +96,21 @@
   .jauge-legende { display: flex; gap: .9rem; flex-wrap: wrap; margin-top: .55rem; font-size: .8rem; color: var(--muted); }
   .jauge-legende b { color: var(--text); font-variant-numeric: tabular-nums; }
 
+  /* ---------- Designs au choix ---------- */
+  :root[data-theme="rose"]   { color-scheme: light; --brand:#e0568f; --bg:#fdf2f6; --surface:#fff;    --text:#2b1620; --muted:#86647a; --border:#f3d9e5; --marine:#e0568f; --lucas:#5b8def; }
+  :root[data-theme="ocean"]  { color-scheme: light; --brand:#0ea5e9; --bg:#eef6fb; --surface:#fff;    --text:#10222f; --muted:#5d7788; --border:#d5e6f1; --marine:#ec6aa0; --lucas:#2563eb; }
+  :root[data-theme="foret"]  { color-scheme: light; --brand:#16a34a; --bg:#f1f7f2; --surface:#fff;    --text:#15251a; --muted:#627a68; --border:#d9e8dc; --marine:#e0568f; --lucas:#2f80ed; }
+  :root[data-theme="soleil"] { color-scheme: light; --brand:#f97316; --bg:#fff6ee; --surface:#fff;    --text:#2e1c10; --muted:#85685a; --border:#f3dfcf; --marine:#e0568f; --lucas:#3b82f6; }
+  :root[data-theme="cafe"]   { color-scheme: light; --brand:#b0703c; --bg:#f7f1ea; --surface:#fffaf5; --text:#2a1f17; --muted:#7d6b5d; --border:#e8dccf; --marine:#d6567f; --lucas:#4a7fd0; }
+  :root[data-theme="nuit"]   { color-scheme: dark;  --brand:#a78bfa; --bg:#14121e; --surface:#1d1a2b; --text:#f1eefb; --muted:#a49dbf; --border:#302b45; --marine:#f274a6; --lucas:#6ba3ff; }
+  :root[data-theme="minuit"] { color-scheme: dark;  --brand:#38bdf8; --bg:#0b1220; --surface:#121b2e; --text:#e8eefc; --muted:#93a4c4; --border:#223250; --marine:#f274a6; --lucas:#6ba3ff; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .6rem; }
+  .theme-btn { display: block; padding: .45rem; text-align: center; font-size: .8rem; font-weight: 600; background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: 14px; cursor: pointer; }
+  .theme-btn[aria-pressed=true] { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent); }
+  .theme-btn .apercu { display: block; height: 42px; border-radius: 9px; margin-bottom: .35rem; border: 1px solid rgba(0,0,0,.08); position: relative; }
+  .theme-btn .apercu i { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 10px; border-radius: 99px; }
+  .theme-btn .apercu b { position: absolute; left: 8px; top: 8px; width: 38%; height: 8px; border-radius: 99px; opacity: .55; }
+
   /* ---------- Mot d'encouragement ---------- */
   #motiv {
     display: none; margin-bottom: 1rem; padding: .85rem 1rem; text-align: center; font-size: .98rem; font-weight: 600; line-height: 1.45;
@@ -162,6 +177,9 @@
   }
   #auth { max-width: 460px; margin: 4rem auto; padding: 0 1rem; }
 </style>
+<script>
+try { var __t = localStorage.getItem('duoTheme'); if (__t) document.documentElement.setAttribute('data-theme', __t); } catch (e) {}
+</script>
 </head>
 <body>
 
@@ -172,6 +190,11 @@
     <p class="logo">Bb t'as fait ?</p>
     <h1>Nos tâches à deux</h1>
     <p class="muted">Chacun son espace privé, et un espace commun pour tout ce qu'on organise ensemble.</p>
+  </div>
+  <div class="card" style="margin-bottom:1rem">
+    <h3>Choisis ton design</h3>
+    <div class="themes" id="themesAuth"></div>
+    <p class="muted" style="margin:.6rem 0 0">Il sera gardé sur cet appareil. Tu pourras le changer plus tard dans l'onglet « Design ».</p>
   </div>
   <div class="card stack">
     <div id="authSetup" style="display:none">
@@ -213,6 +236,7 @@
       <button data-tab="journal" aria-pressed="false">Mon espace privé</button>
       <button data-tab="cal" aria-pressed="false">Calendriers</button>
       <button data-tab="rem" aria-pressed="false">Rappels</button>
+      <button data-tab="design" aria-pressed="false">Design</button>
     </nav>
   </div>
 
@@ -373,6 +397,12 @@
         <h3>À venir</h3>
         <div id="agenda"></div>
       </div>
+    </section>
+
+    <section id="p-design" style="display:none">
+      <h2>Design</h2>
+      <p class="muted">Choisis l'ambiance de l'appli. Ton choix est gardé sur cet appareil jusqu'à ce que tu le changes.</p>
+      <div class="card"><div class="themes" id="themesTab"></div></div>
     </section>
 
     <section id="p-rem" style="display:none">
@@ -870,7 +900,7 @@ async function addNote() {
 /* ---------- Navigation ---------- */
 function switchTab(name) {
   tab = name;
-  ['couple','mine','journal','cal','rem'].forEach(p => $('p-' + p).style.display = p === name ? '' : 'none');
+  ['couple','mine','journal','cal','rem','design'].forEach(p => $('p-' + p).style.display = p === name ? '' : 'none');
   [...$('tabs').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === name ? 'true' : 'false'));
   render();
 }
@@ -935,6 +965,40 @@ function logout() {
   checkSpace();
 }
 
+/* ---------- Designs ---------- */
+const THEMES = [
+  { id: 'violet', nom: 'Violet', bg: '#f6f4fb', surface: '#fff', brand: '#8b5cf6' },
+  { id: 'rose', nom: 'Rose poudré', bg: '#fdf2f6', surface: '#fff', brand: '#e0568f' },
+  { id: 'ocean', nom: 'Océan', bg: '#eef6fb', surface: '#fff', brand: '#0ea5e9' },
+  { id: 'foret', nom: 'Forêt', bg: '#f1f7f2', surface: '#fff', brand: '#16a34a' },
+  { id: 'soleil', nom: 'Coucher de soleil', bg: '#fff6ee', surface: '#fff', brand: '#f97316' },
+  { id: 'cafe', nom: 'Café crème', bg: '#f7f1ea', surface: '#fffaf5', brand: '#b0703c' },
+  { id: 'nuit', nom: 'Nuit', bg: '#14121e', surface: '#1d1a2b', brand: '#a78bfa' },
+  { id: 'minuit', nom: 'Minuit bleu', bg: '#0b1220', surface: '#121b2e', brand: '#38bdf8' }
+];
+function themeActuel() {
+  try { const t = localStorage.getItem('duoTheme'); if (t && THEMES.some(x => x.id === t)) return t; } catch (e) {}
+  return 'violet';
+}
+function appliquerTheme(id, garder) {
+  const t = THEMES.find(x => x.id === id) || THEMES[0];
+  if (t.id === 'violet') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t.id);
+  if (garder) { try { localStorage.setItem('duoTheme', t.id); } catch (e) {} }
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t.brand);
+  ['themesAuth', 'themesTab'].forEach(b => { if ($(b)) [...$(b).children].forEach(x => x.setAttribute('aria-pressed', x.dataset.theme === t.id ? 'true' : 'false')); });
+}
+function dessinerThemes() {
+  const html = THEMES.map(t => '<button class="theme-btn" data-theme="' + t.id + '" aria-pressed="false">'
+    + '<span class="apercu" style="background:' + t.bg + '"><b style="background:' + t.brand + '"></b><i style="background:' + t.brand + '"></i></span>' + esc(t.nom) + '</button>').join('');
+  ['themesAuth', 'themesTab'].forEach(b => {
+    if (!$(b)) return;
+    $(b).innerHTML = html;
+    $(b).onclick = e => { const x = e.target.closest('button'); if (x) { appliquerTheme(x.dataset.theme, true); toast('Design : ' + THEMES.find(y => y.id === x.dataset.theme).nom); } };
+  });
+  appliquerTheme(themeActuel(), false);
+}
+
 /* ---------- Branchements ---------- */
 function remplirDurees() {
   $('fRemind').innerHTML = optionsRythme(30); $('sRemind').innerHTML = optionsRythme(30);
@@ -942,6 +1006,7 @@ function remplirDurees() {
 }
 function bind() {
   remplirDurees();
+  dessinerThemes();
   setInterval(() => {
     if (!me) return;
     const c = tasks.filter(t => t.scope === 'common'); const f = c.filter(t => t.done).length;
