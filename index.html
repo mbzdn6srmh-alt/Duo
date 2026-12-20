@@ -265,14 +265,6 @@
           <p class="status" id="addStatus"></p>
         </div>
         <div class="stack">
-          <div class="card">
-            <div class="chips" id="filterOwner">
-              <button class="chip" data-owner="all" aria-pressed="true">Tout le monde</button>
-              <button class="chip" data-owner="marine" aria-pressed="false">Marine</button>
-              <button class="chip" data-owner="lucas" aria-pressed="false">Lucas</button>
-              <button class="chip" data-owner="mine" aria-pressed="false">Pour moi</button>
-            </div>
-          </div>
           <div id="coupleList"></div>
         </div>
       </div>
@@ -927,7 +919,7 @@ function bind() {
   $('btnAdd').onclick = addTask;
   $('sKind').onchange = () => $('sDtFields').style.display = $('sKind').value === 'rdv' ? '' : 'none';
   $('btnAddPriv').onclick = addPrivate;
-  $('filterOwner').onclick = e => { const b = e.target.closest('button'); if (!b) return; filterOwner = b.dataset.owner; setChips($('filterOwner'), 'owner', filterOwner); render(); };
+  if ($('filterOwner')) $('filterOwner').onclick = e => { const b = e.target.closest('button'); if (!b) return; filterOwner = b.dataset.owner; setChips($('filterOwner'), 'owner', filterOwner); render(); };
   $('mineScope').onclick = e => { const b = e.target.closest('button'); if (!b) return; mineScope = b.dataset.scope; setChips($('mineScope'), 'scope', mineScope); render(); };
   $('btnJournal').onclick = addNote;
   $('cPrev').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); render(); };
