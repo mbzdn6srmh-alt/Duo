@@ -288,6 +288,17 @@ try { var __t = localStorage.getItem('duoTheme'); if (__t) document.documentElem
               <select id="fBefore"></select>
             </label>
           </div>
+          <div id="fLibreFields">
+            <label class="field">Pour quel jour ? (facultatif)
+              <input type="date" id="fStart">
+              <small style="color:var(--muted,#888)">La tâche est placée sur ce jour dans le calendrier et les rappels commencent ce jour-là. Vide = dès maintenant.</small>
+            </label>
+            <div class="split two">
+              <label class="field">Date limite (facultatif)<input type="date" id="fDead"></label>
+              <label class="field">Avant quelle heure ?<input type="time" id="fDeadTime"></label>
+            </div>
+            <small style="color:var(--muted,#888)">Tu as jusqu'à cette date pour la faire. Sans heure : jusqu'à la fin de la journée.</small>
+          </div>
           <label class="field">Lieu (facultatif)<input type="text" id="fPlace" placeholder="Chez le dentiste"></label>
           <label class="field">Adresse (facultatif)<input type="text" id="fAddress" placeholder="12 rue des Lilas, Paris"></label>
           <label class="field">Rappel
@@ -339,6 +350,17 @@ try { var __t = localStorage.getItem('duoTheme'); if (__t) document.documentElem
             <label class="field">Premier rappel
               <select id="sBefore"></select>
             </label>
+          </div>
+          <div id="sLibreFields">
+            <label class="field">Pour quel jour ? (facultatif)
+              <input type="date" id="sStart">
+              <small style="color:var(--muted,#888)">La tâche est placée sur ce jour dans le calendrier et les rappels commencent ce jour-là. Vide = dès maintenant.</small>
+            </label>
+            <div class="split two">
+              <label class="field">Date limite (facultatif)<input type="date" id="sDead"></label>
+              <label class="field">Avant quelle heure ?<input type="time" id="sDeadTime"></label>
+            </div>
+            <small style="color:var(--muted,#888)">Tu as jusqu'à cette date pour la faire. Sans heure : jusqu'à la fin de la journée.</small>
           </div>
           <label class="field">Lieu (facultatif)<input type="text" id="sPlace" placeholder="Piscine, cabinet…"></label>
           <label class="field">Adresse (facultatif)<input type="text" id="sAddress" placeholder="12 rue des Lilas, Paris"></label>
@@ -471,7 +493,13 @@ function fmtDay(k) {
 }
 function fmtTime(ts) { const d = new Date(ts); return pad(d.getHours()) + 'h' + pad(d.getMinutes()); }
 
+function limiteDepassee(t) {
+  return !t.done && t.kind !== 'rdv' && !!t.deadline_date && Date.now() > new Date(t.deadline_date + 'T' + (t.deadline_time || '23:59')).getTime();
+}
+function jourDe(t) { return t.kind === 'rdv' ? t.due_date : t.start_date; }
+function pasEncore(t) { return t.kind !== 'rdv' && !!t.start_date && t.start_date > todayKey(); }
 function isLate(t) {
+  if (limiteDepassee(t)) return true;
   if (t.done || !t.remind) return false;
   if (t.kind === 'rdv' && t.due_date && t.due_time)
     return Date.now() > new Date(t.due_date + 'T' + t.due_time).getTime() + 3600000;
@@ -525,7 +553,7 @@ function startRealtime() {
         const i = tasks.findIndex(t => t.id === row.id);
         const nouveau = i < 0;
         const avant = ancien ? ancien.done : undefined;
-        const champs = ['title','owner','kind','due_date','due_time','place','address','remind','remind_before','remind_from','photo'];
+        const champs = ['title','owner','kind','due_date','due_time','place','address','remind','remind_before','remind_from','start_date','deadline_date','deadline_time','photo'];
         const vraiChangement = !ancien || champs.some(k => (ancien[k] ?? null) !== (row[k] ?? null));
         if (i >= 0) tasks[i] = row; else tasks.unshift(row);
         titresConnus[row.id] = row.title;
@@ -587,6 +615,8 @@ function taskHtml(t, canEdit) {
   meta.push('<span class="pill">' + (t.kind === 'rdv' ? 'Rendez-vous' : 'À faire') + '</span>');
   if (t.scope === 'private') meta.push('<span class="pill">Privée</span>');
   if (t.kind === 'rdv' && t.due_date) meta.push('<span>' + esc(fmtDay(t.due_date)) + ' à ' + esc(t.due_time || '—') + '</span>');
+  if (t.kind !== 'rdv' && t.start_date && !t.done) meta.push('<span>' + (pasEncore(t) ? 'à partir du ' : 'pour le ') + esc(fmtDay(t.start_date)) + '</span>');
+  if (t.kind !== 'rdv' && t.deadline_date && !t.done) meta.push('<span class="pill' + (limiteDepassee(t) ? ' urgent' : '') + '">' + (limiteDepassee(t) ? 'Date limite dépassée : ' : 'À faire avant le ') + esc(fmtDay(t.deadline_date)) + (t.deadline_time && t.deadline_time !== '23:59' ? ' à ' + esc(t.deadline_time.slice(0, 5)) : '') + '</span>');
   if (t.remind) meta.push('<span>' + (t.done ? 'rappel arrêté' : 'rappel / ' + dureeTxt(Number(t.remind))) + '</span>');
   if (t.kind !== 'rdv' && t.remind_from && !t.done) meta.push('<span>rappels dès ' + esc(t.remind_from.slice(0, 5)) + '</span>');
   if (t.kind === 'rdv' && Number(t.remind_before) > 0 && !t.done) meta.push('<span>1er rappel ' + dureeTxt(Number(t.remind_before)) + ' avant</span>');
@@ -621,6 +651,9 @@ function taskHtml(t, canEdit) {
         + '<label class="field">Rappel<select id="eRemind">' + optionsRythme(t.remind) + '</select></label>'
         + '<label class="field">Premier rappel (rendez-vous)<select id="eBefore">' + optionsAvant(t.remind_before) + '</select></label>'
         + '<label class="field">Ne pas rappeler avant (tâche sans horaire)<input type="time" id="eFrom" value="' + esc((t.remind_from || '').slice(0, 5)) + '"></label>'
+        + '<label class="field">Pour quel jour ? (tâche sans horaire)<input type="date" id="eStart" value="' + esc(t.start_date || '') + '"></label>'
+        + '<div class="split two"><label class="field">Date limite<input type="date" id="eDead" value="' + esc(t.deadline_date || '') + '"></label>'
+        + '<label class="field">Avant quelle heure ?<input type="time" id="eDeadTime" value="' + esc((t.deadline_time || '').slice(0, 5)) + '"></label></div>'
         + '<div class="row"><button class="primary" data-act="save">Enregistrer</button><button data-act="cancel">Annuler</button></div>'
       + '</div>';
     }
@@ -663,11 +696,12 @@ function afficherBravo(toutFait) {
 function render() {
   if (!me) return;
   const common = tasks.filter(t => t.scope === 'common');
+  const actives = common.filter(t => !pasEncore(t)); /* les tâches prévues un autre jour ne comptent pas dans la jauge */
 
-  const faites = common.filter(t => t.done).length;
-  const restent = common.length - faites;
-  const retard = common.filter(isLate).length;
-  const pc = common.length ? Math.round(faites / common.length * 100) : 0;
+  const faites = actives.filter(t => t.done).length;
+  const restent = actives.length - faites;
+  const retard = actives.filter(isLate).length;
+  const pc = actives.length ? Math.round(faites / actives.length * 100) : 0;
   $('jaugePc').textContent = pc + ' %';
   $('jaugeBarre').style.width = pc + '%';
   $('jFaites').textContent = faites;
@@ -675,7 +709,7 @@ function render() {
   $('jRetard').textContent = retard;
   $('jauge').style.display = common.length ? '' : 'none';
 
-  afficherBravo(common.length > 0 && restent === 0);
+  afficherBravo(actives.length > 0 && restent === 0);
   afficherMotiv(restent, pc);
 
   let list = common;
@@ -723,7 +757,7 @@ function drawMonth(gridId, labelId, month, scope) {
   for (let w = 0; w < 6; w++) for (let d = 0; d < 7; d++) {
     const day = new Date(y, m, start.getDate() + w * 7 + d);
     const k = key(day);
-    const items = tasks.filter(t => t.kind === 'rdv' && t.due_date === k &&
+    const items = tasks.filter(t => (jourDe(t) === k || (t.kind !== 'rdv' && t.deadline_date === k && !t.done)) &&
       (scope === 'common' ? t.scope === 'common' : (t.scope === 'private' && t.owner === me)));
     const dots = items.map(t => '<i class="' + (t.owner === 'marine' ? 'm' : t.owner === 'lucas' ? 'l' : '') + '"></i>').join('');
     html += '<div class="d' + (k === todayKey() ? ' today' : '') + '" style="opacity:' + (day.getMonth() === m ? 1 : .35) + '"><span class="n">' + day.getDate() + '</span><span class="b">' + dots + '</span></div>';
@@ -732,14 +766,14 @@ function drawMonth(gridId, labelId, month, scope) {
 }
 
 function renderAgenda() {
-  const up = tasks.filter(t => t.kind === 'rdv' && t.due_date &&
+  const up = tasks.filter(t => jourDe(t) && !(t.kind !== 'rdv' && t.done) &&
     (t.scope === 'common' || (t.scope === 'private' && t.owner === me)));
   const groups = {};
-  up.forEach(t => (groups[t.due_date] = groups[t.due_date] || []).push(t));
+  up.forEach(t => (groups[jourDe(t)] = groups[jourDe(t)] || []).push(t));
   const ks = Object.keys(groups).sort().filter(k => k >= todayKey()).slice(0, 6);
   $('agenda').innerHTML = ks.length
     ? ks.map(k => '<div class="day-group"><h4>' + esc(fmtDay(k)) + '</h4>' + groups[k].map(t => taskHtml(t, false)).join('') + '</div>').join('')
-    : '<p class="empty">Aucun rendez-vous à venir.</p>';
+    : '<p class="empty">Rien de prévu pour l\'instant.</p>';
 }
 
 function renderReminders() {
@@ -752,6 +786,7 @@ function renderReminders() {
 function dueTime(t) {
   if (t.kind === 'rdv' && t.due_date && t.due_time) return new Date(t.due_date + 'T' + t.due_time).getTime() - (Number(t.remind_before) || 0) * 60000;
   let d = new Date(t.created_at).getTime();
+  if (t.start_date) { const j = new Date(t.start_date + 'T' + (t.remind_from || '08:00')); if (j.getTime() > d) d = j.getTime(); }
   if (t.remind_from) { const [h, m] = t.remind_from.split(':'); const j = new Date(); j.setHours(+h, +m || 0, 0, 0); if (j.getTime() > d) d = j.getTime(); }
   return d;
 }
@@ -793,6 +828,9 @@ async function addTask() {
     remind: parseInt($('fRemind').value, 10) || 0,
     remind_before: kind === 'rdv' ? (parseInt($('fBefore').value, 10) || 0) : 0,
     remind_from: kind === 'rdv' ? null : ($('fFrom').value || null),
+    start_date: kind === 'rdv' ? null : ($('fStart').value || null),
+    deadline_date: kind === 'rdv' ? null : ($('fDead').value || null),
+    deadline_time: kind === 'rdv' || !$('fDead').value ? null : ($('fDeadTime').value || '23:59'),
     done: false, created_by: me, updated_by: me
   };
   const file = $('fPhoto').files[0];
@@ -818,6 +856,9 @@ async function addPrivate() {
     remind: parseInt($('sRemind').value, 10) || 0,
     remind_before: kind === 'rdv' ? (parseInt($('sBefore').value, 10) || 0) : 0,
     remind_from: kind === 'rdv' ? null : ($('sFrom').value || null),
+    start_date: kind === 'rdv' ? null : ($('sStart').value || null),
+    deadline_date: kind === 'rdv' ? null : ($('sDead').value || null),
+    deadline_time: kind === 'rdv' || !$('sDead').value ? null : ($('sDeadTime').value || '23:59'),
     done: false, created_by: me, updated_by: me
   };
   const file = $('sPhoto').files[0];
@@ -844,6 +885,9 @@ async function saveEdit(id) {
     remind: parseInt($('eRemind').value, 10) || 0,
     remind_before: kind === 'rdv' ? (parseInt($('eBefore').value, 10) || 0) : 0,
     remind_from: kind === 'rdv' ? null : ($('eFrom').value || null),
+    start_date: kind === 'rdv' ? null : ($('eStart').value || null),
+    deadline_date: kind === 'rdv' ? null : ($('eDead').value || null),
+    deadline_time: kind === 'rdv' || !$('eDead').value ? null : ($('eDeadTime').value || '23:59'),
     last_remind_at: null,
     updated_by: me
   };
@@ -1018,9 +1062,9 @@ function bind() {
   $('whoChips2').onclick = e => { const b = e.target.closest('button'); if (b) setChips($('whoChips2'), 'who', b.dataset.who); };
   $('btnLogout').onclick = logout;
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) switchTab(b.dataset.tab); };
-  $('fKind').onchange = () => $('dtFields').style.display = $('fKind').value === 'rdv' ? '' : 'none';
+  $('fKind').onchange = () => { $('dtFields').style.display = $('fKind').value === 'rdv' ? '' : 'none'; $('fLibreFields').style.display = $('fKind').value === 'rdv' ? 'none' : ''; };
   $('btnAdd').onclick = addTask;
-  $('sKind').onchange = () => $('sDtFields').style.display = $('sKind').value === 'rdv' ? '' : 'none';
+  $('sKind').onchange = () => { $('sDtFields').style.display = $('sKind').value === 'rdv' ? '' : 'none'; $('sLibreFields').style.display = $('sKind').value === 'rdv' ? 'none' : ''; };
   $('btnAddPriv').onclick = addPrivate;
   if ($('filterOwner')) $('filterOwner').onclick = e => { const b = e.target.closest('button'); if (!b) return; filterOwner = b.dataset.owner; setChips($('filterOwner'), 'owner', filterOwner); render(); };
   $('mineScope').onclick = e => { const b = e.target.closest('button'); if (!b) return; mineScope = b.dataset.scope; setChips($('mineScope'), 'scope', mineScope); render(); };
