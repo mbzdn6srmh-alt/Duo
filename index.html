@@ -10,7 +10,6 @@
 <meta name="apple-mobile-web-app-title" content="Duo">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <style>
   :root {
     color-scheme: light;
@@ -86,6 +85,27 @@
   .kpis .k { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .7rem .8rem; box-shadow: var(--shadow); }
   .kpis b { display: block; font-size: 1.5rem; line-height: 1.1; }
   .kpis span { font-size: .74rem; color: var(--muted); }
+
+  /* ---------- Jauge de progression ---------- */
+  .jauge { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.05rem 1.15rem; box-shadow: var(--shadow); margin-bottom: 1.1rem; }
+  .jauge-top { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+  .jauge-top b { font-size: 1.05rem; letter-spacing: -.01em; }
+  .jauge-top .pc { font-size: 1.6rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .barre { height: 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); margin-top: .7rem; overflow: hidden; }
+  .barre i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--brand), var(--marine)); transition: width .5s ease; }
+  .jauge-legende { display: flex; gap: .9rem; flex-wrap: wrap; margin-top: .55rem; font-size: .8rem; color: var(--muted); }
+  .jauge-legende b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Bravo ---------- */
+  #bravo {
+    display: none; background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 14%, var(--surface)), color-mix(in srgb, var(--marine) 12%, var(--surface)));
+    border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--border));
+    border-radius: 18px; padding: 1.3rem 1.2rem; margin-bottom: 1.1rem; text-align: center;
+  }
+  #bravo .emo { font-size: 2rem; display: block; margin-bottom: .35rem; }
+  #bravo p { margin: 0; font-size: 1.08rem; line-height: 1.5; font-weight: 600; letter-spacing: -.01em; }
+  #bravo .petit { margin-top: .5rem; font-weight: 400; font-size: .88rem; color: var(--muted); }
+
   .task {
     position: relative; background: var(--surface); border: 1px solid var(--border);
     border-radius: 15px; padding: .8rem .9rem; display: flex; gap: .8rem; align-items: flex-start;
@@ -192,12 +212,26 @@
   <div class="wrap">
     <section id="p-couple">
       <h2>Espace couple</h2>
-      <p class="muted">Tout ce qui est ici est visible par les deux.</p>
-      <div class="kpis">
-        <div class="k"><b id="kN">0</b><span id="kNL">pour moi</span></div>
-        <div class="k"><b id="kL">0</b><span id="kLL">pour l'autre</span></div>
-        <div class="k"><b id="kT">0</b><span>en retard</span></div>
+
+      <div id="bravo">
+        <span class="emo">💜</span>
+        <p id="bravoTexte"></p>
+        <p class="petit" id="bravoSous"></p>
       </div>
+
+      <div class="jauge" id="jauge">
+        <div class="jauge-top">
+          <b>Où on en est</b>
+          <span class="pc" id="jaugePc">0 %</span>
+        </div>
+        <div class="barre"><i id="jaugeBarre" style="width:0%"></i></div>
+        <div class="jauge-legende">
+          <span><b id="jFaites">0</b> faites</span>
+          <span><b id="jRestent">0</b> restantes</span>
+          <span><b id="jRetard">0</b> en retard</span>
+        </div>
+      </div>
+
       <div class="split two">
         <div class="card stack">
           <h3>Ajouter une tâche</h3>
@@ -339,9 +373,9 @@
 
     <section id="p-rem" style="display:none">
       <h2>Rappels</h2>
-      <p class="muted">Sur iPhone, l'abonnement ne fonctionne que dans l'appli ouverte depuis son icône de l'écran d'accueil. Le bouton « Ajouter à mon calendrier » sur chaque tâche datée pose une alarme Apple qui sonne à coup sûr.</p>
+      <p class="muted">Les rappels partent du serveur et arrivent par e-mail, jusqu'à ce que la tâche soit cochée. Le bouton « Ajouter à mon calendrier » pose en plus une alarme Apple qui sonne à coup sûr.</p>
       <div class="card stack">
-        <div class="row"><button class="primary" id="btnNotif">Autoriser les notifications</button><button id="btnTest">Tester un rappel maintenant</button></div>
+        <div class="row"><button class="primary" id="btnTest">Vérifier cet appareil</button></div>
         <p class="status" id="notifStatus"></p>
       </div>
       <div id="remList" style="margin-top:1.1rem"></div>
@@ -351,22 +385,31 @@
 
 <script>
 /* ====== TES CLÉS ====== */
-const SUPABASE_URL  = "https://urfzvhacmtwpwbfciehh.supabase.co";
+const SUPABASE_URL  = "https://urfzvhacmtupwbfciehh.supabase.co";
 const SUPABASE_ANON = "sb_publishable_5xJqXRm_sJuwf2uhH2uesQ_lJaMYUui";
-const ONESIGNAL_APP_ID = "6c1d9f70-7f9f-4d81-9525-23c201a37ee2";
 /* ===================== */
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
-window.OneSignalDeferred = window.OneSignalDeferred || [];
-OneSignalDeferred.push(async function (OneSignal) {
-  await OneSignal.init({ appId: ONESIGNAL_APP_ID, allowLocalhostAsSecureOrigin: true });
-  window.OS = OneSignal;
-});
-
 const PEOPLE = { marine: 'Marine', lucas: 'Lucas' };
 const DAYS = ['dim','lun','mar','mer','jeu','ven','sam'];
 const MONTHS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+/* Petits mots quand tout est fait */
+const BRAVOS = [
+  ["Tout est fait. Tu es incroyable. 💜", "Merci d'avoir pris soin de nous deux."],
+  ["Bravo, la liste est vide !", "Je t'aime, et je le pense très fort."],
+  ["Rien ne reste. Tu peux respirer. 🌿", "Merci pour tout ce que tu portes."],
+  ["C'est fini, et c'est grâce à toi.", "Tu es la personne la plus fiable que je connaisse."],
+  ["Zéro tâche en attente. Chapeau. 🎉", "Pense à toi, maintenant. Tu l'as mérité."],
+  ["Tu as tout bouclé. 💫", "Je suis fière de nous, et surtout de toi."],
+  ["La liste est propre comme un sou neuf.", "T'aimer, c'est facile. Merci d'être là."],
+  ["Mission accomplie ! 🥳", "Maintenant, on se pose. Je m'occupe du reste."],
+  ["Tout est coché. Quel soulagement.", "Tu fais tellement pour nous, et je le vois."],
+  ["Terminé. Et bien terminé. 👏", "Je t'aime, tout simplement."]
+];
+let dernierBravo = -1;
+let cacheBravo = null;
 
 let me = null, tasks = [], entries = [], tab = 'couple';
 let filterOwner = 'all', mineScope = 'assigned';
@@ -402,7 +445,6 @@ function isLate(t) {
   return Date.now() - new Date(t.created_at).getTime() > 86400000;
 }
 
-/* ---------- Notifications locales ---------- */
 function notifier(titre, corps) {
   if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     try { new Notification(titre, { body: corps, tag: 'duo-info' }); } catch (e) {}
@@ -478,11 +520,7 @@ function ajouterCalendrier(id) {
   const rythme = t.remind > 0 ? t.remind : 30;
   const lignes = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Duo//Taches//FR', 'CALSCALE:GREGORIAN',
-    'BEGIN:VEVENT',
-    'UID:' + t.id + '@duo',
-    'DTSTAMP:' + debut,
-    'DTSTART:' + debut,
-    'DTEND:' + debut,
+    'BEGIN:VEVENT', 'UID:' + t.id + '@duo', 'DTSTAMP:' + debut, 'DTSTART:' + debut, 'DTEND:' + debut,
     'RRULE:FREQ=MINUTELY;INTERVAL=' + rythme + ';COUNT=10',
     'SUMMARY:' + (t.title || '').replace(/[\n,;]/g, ' '),
     'LOCATION:' + lieu,
@@ -550,9 +588,37 @@ function taskHtml(t, canEdit) {
   return h;
 }
 
+function afficherBravo(toutFait) {
+  const bloc = $('bravo');
+  if (!toutFait) { bloc.style.display = 'none'; cacheBravo = null; return; }
+  if (!cacheBravo) {
+    let i = Math.floor(Math.random() * BRAVOS.length);
+    if (i === dernierBravo) i = (i + 1) % BRAVOS.length;
+    dernierBravo = i;
+    cacheBravo = BRAVOS[i];
+  }
+  $('bravoTexte').textContent = cacheBravo[0];
+  $('bravoSous').textContent = cacheBravo[1];
+  bloc.style.display = 'block';
+}
+
 function render() {
   if (!me) return;
   const common = tasks.filter(t => t.scope === 'common');
+
+  const faites = common.filter(t => t.done).length;
+  const restent = common.length - faites;
+  const retard = common.filter(isLate).length;
+  const pc = common.length ? Math.round(faites / common.length * 100) : 0;
+  $('jaugePc').textContent = pc + ' %';
+  $('jaugeBarre').style.width = pc + '%';
+  $('jFaites').textContent = faites;
+  $('jRestent').textContent = restent;
+  $('jRetard').textContent = retard;
+  $('jauge').style.display = common.length ? '' : 'none';
+
+  afficherBravo(common.length > 0 && restent === 0);
+
   let list = common;
   if (filterOwner === 'mine') list = list.filter(t => t.owner === me || t.owner === 'both');
   else if (filterOwner !== 'all') list = list.filter(t => t.owner === filterOwner || t.owner === 'both');
@@ -560,13 +626,6 @@ function render() {
   $('coupleList').innerHTML = list.length
     ? list.map(t => taskHtml(t, true)).join('')
     : '<p class="empty">Aucune tâche commune pour l\'instant.</p>';
-
-  const open = common.filter(t => !t.done);
-  $('kN').textContent = open.filter(t => t.owner === me || t.owner === 'both').length;
-  $('kNL').textContent = 'pour ' + PEOPLE[me];
-  $('kL').textContent = open.filter(t => t.owner === other(me)).length;
-  $('kLL').textContent = 'pour ' + PEOPLE[other(me)];
-  $('kT').textContent = open.filter(isLate).length;
 
   let mine;
   if (mineScope === 'assigned') mine = tasks.filter(t => t.scope === 'common' && (t.owner === me || t.owner === 'both'));
@@ -731,10 +790,18 @@ async function saveEdit(id) {
 async function toggleTask(id) {
   const t = tasks.find(x => x.id === id);
   if (!t) return;
+  const communs = tasks.filter(x => x.scope === 'common');
+  const restaient = communs.filter(x => !x.done).length;
   await sb.from('tasks').update({ done: !t.done, done_at: !t.done ? new Date().toISOString() : null }).eq('id', id);
   if (!t.done) delete lastAlerts[id];
   await loadAll();
+  if (!t.done && communs.length > 0 && restaient === 1) {
+    cacheBravo = null;
+    const b = BRAVOS[Math.floor(Math.random() * BRAVOS.length)];
+    notifier(b[0], b[1]);
+  }
 }
+
 async function delTask(id) {
   const btn = document.querySelector('[data-task="' + id + '"] [data-act="del"]');
   if (btn && btn.dataset.arm !== '1') {
@@ -807,7 +874,6 @@ async function login(who) {
   $('app').style.display = '';
   $('pillMe').textContent = PEOPLE[me];
   $('loginCode').value = '';
-  if (window.OS) { try { await window.OS.login(me); } catch (e) {} }
   await loadAll();
   startRealtime();
   if (ticker) clearInterval(ticker);
@@ -818,7 +884,7 @@ async function login(who) {
 function logout() {
   if (channel) sb.removeChannel(channel);
   if (ticker) clearInterval(ticker);
-  me = null; tasks = []; entries = []; titresConnus = {}; editingId = null;
+  me = null; tasks = []; entries = []; titresConnus = {}; editingId = null; cacheBravo = null;
   $('app').style.display = 'none';
   $('auth').style.display = '';
   $('authStatus').textContent = 'Déconnecté(e).';
@@ -844,33 +910,10 @@ function bind() {
   $('cNext').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); render(); };
   $('pPrev').onclick = () => { privMonth = new Date(privMonth.getFullYear(), privMonth.getMonth() - 1, 1); render(); };
   $('pNext').onclick = () => { privMonth = new Date(privMonth.getFullYear(), privMonth.getMonth() + 1, 1); render(); };
-  $('btnNotif').onclick = async () => {
-    if (window.OS) {
-      try {
-        await window.OS.User.PushSubscription.optIn();
-        await window.OS.Notifications.requestPermission();
-        const id = await window.OS.User.PushSubscription.id;
-        $('notifStatus').textContent = id
-          ? 'Abonnement actif sur cet appareil.'
-          : 'Abonnement non créé — réessayez.';
-        return;
-      } catch (e) {}
-    }
-    if (typeof Notification === 'undefined') { $('notifStatus').textContent = 'Indisponible ici.'; return; }
-    Notification.requestPermission().then(p => $('notifStatus').textContent = p === 'granted' ? 'Notifications autorisées.' : 'Refusées.');
-  };
-  $('btnTest').onclick = async () => {
-    if (window.OS) {
-      try {
-        const id = await window.OS.User.PushSubscription.id;
-        $('notifStatus').textContent = id ? 'Appareil enregistré.' : 'Appareil non enregistré — appuyez sur « Autoriser les notifications ».';
-        return;
-      } catch (e) {}
-    }
-    const t = tasks.find(x => x.remind > 0 && !x.done) || tasks.find(x => !x.done);
-    if (!t) { $('notifStatus').textContent = 'Aucune tâche active à tester.'; return; }
-    fire(t, true);
-    $('notifStatus').textContent = 'Test local envoyé pour « ' + t.title + ' ».';
+  $('btnTest').onclick = () => {
+    $('notifStatus').textContent = 'Les rappels partent du serveur par e-mail, chaque minute. Rien à activer sur cet appareil.';
+    const t = tasks.find(x => !x.done);
+    if (t) fire(t, true);
   };
   document.addEventListener('click', e => {
     const btn = e.target.closest('button[data-act]'); if (!btn) return;
@@ -893,4 +936,3 @@ checkSpace();
 </script>
 </body>
 </html>
-
