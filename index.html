@@ -250,6 +250,14 @@
               <label class="field">Date<input type="date" id="fDate"></label>
               <label class="field">Heure<input type="time" id="fTime" value="09:00"></label>
             </div>
+            <label class="field">Premier rappel
+              <select id="fBefore">
+                <option value="0">À l'heure du rendez-vous</option>
+                <option value="15">15 min avant</option>
+                <option value="30" selected>30 min avant</option>
+                <option value="60">1 h avant</option>
+              </select>
+            </label>
           </div>
           <label class="field">Lieu (facultatif)<input type="text" id="fPlace" placeholder="Chez le dentiste"></label>
           <label class="field">Adresse (facultatif)<input type="text" id="fAddress" placeholder="12 rue des Lilas, Paris"></label>
@@ -309,6 +317,14 @@
               <label class="field">Date<input type="date" id="sDate"></label>
               <label class="field">Heure<input type="time" id="sTime" value="09:00"></label>
             </div>
+            <label class="field">Premier rappel
+              <select id="sBefore">
+                <option value="0">À l'heure du rendez-vous</option>
+                <option value="15">15 min avant</option>
+                <option value="30" selected>30 min avant</option>
+                <option value="60">1 h avant</option>
+              </select>
+            </label>
           </div>
           <label class="field">Lieu (facultatif)<input type="text" id="sPlace" placeholder="Piscine, cabinet…"></label>
           <label class="field">Adresse (facultatif)<input type="text" id="sAddress" placeholder="12 rue des Lilas, Paris"></label>
@@ -385,7 +401,7 @@
 
 <script>
 /* ====== TES CLÉS ====== */
-const SUPABASE_URL  = "https://urfzvhacmtupwbfciehh.supabase.co";
+const SUPABASE_URL  = "https://urfzvhacmtwpwbfciehh.supabase.co";
 const SUPABASE_ANON = "sb_publishable_5xJqXRm_sJuwf2uhH2uesQ_lJaMYUui";
 /* ===================== */
 
@@ -410,6 +426,7 @@ const BRAVOS = [
 ];
 let dernierBravo = -1;
 let cacheBravo = null;
+let bravoPourMoi = false; /* le petit mot ne s'affiche que chez celui ou celle qui coche la dernière tâche */
 
 let me = null, tasks = [], entries = [], tab = 'couple';
 let filterOwner = 'all', mineScope = 'assigned';
@@ -474,27 +491,32 @@ function startRealtime() {
   if (channel) sb.removeChannel(channel);
   channel = sb.channel('duo')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, payload => {
-      const row = payload.new || payload.old;
-      if (!row) return;
-      const auteur = (payload.eventType === 'DELETE' ? (payload.old || {}).created_by : (payload.new || {}).created_by) || null;
+      const supp = payload.eventType === 'DELETE';
+      const row = supp ? payload.old : payload.new;
+      if (!row || !row.id) return;
+      const auteur = row.updated_by || row.created_by || null;
       const autre = auteur && auteur !== me;
       const qui = autre ? PEOPLE[auteur] : '';
+      const ancien = tasks.find(t => t.id === row.id);
 
-      if (payload.eventType === 'DELETE') {
-        const titre = titresConnus[row.id] || 'une tâche';
+      if (supp) {
+        const titre = titresConnus[row.id] || (ancien && ancien.title) || 'une tâche';
+        const etaitCommun = (ancien && ancien.scope === 'common') || row.scope === 'common';
         delete titresConnus[row.id];
         tasks = tasks.filter(t => t.id !== row.id);
-        if (autre) notifier(qui + ' a supprimé', titre);
+        if (autre && etaitCommun) notifier(qui + ' a supprimé', titre);
       } else {
         const i = tasks.findIndex(t => t.id === row.id);
         const nouveau = i < 0;
-        const avant = (payload.old || {}).done;
+        const avant = ancien ? ancien.done : undefined;
+        const champs = ['title','owner','kind','due_date','due_time','place','address','remind','remind_before','photo'];
+        const vraiChangement = !ancien || champs.some(k => (ancien[k] ?? null) !== (row[k] ?? null));
         if (i >= 0) tasks[i] = row; else tasks.unshift(row);
         titresConnus[row.id] = row.title;
         if (autre && row.scope !== 'private') {
           if (nouveau) notifier(qui + ' a ajouté', row.title);
           else if (avant !== undefined && avant !== row.done) notifier(qui + (row.done ? ' a coché' : ' a décoché'), row.title);
-          else notifier(qui + ' a modifié', row.title);
+          else if (vraiChangement) notifier(qui + ' a modifié', row.title);
         }
       }
       $('syncText').textContent = 'synchronisé';
@@ -525,7 +547,7 @@ function ajouterCalendrier(id) {
     'SUMMARY:' + (t.title || '').replace(/[\n,;]/g, ' '),
     'LOCATION:' + lieu,
     'DESCRIPTION:' + ('Tâche Duo — ' + ownerLabel(t.owner)).replace(/[\n,;]/g, ' '),
-    'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Rappel Duo', 'END:VALARM',
+    'BEGIN:VALARM', 'TRIGGER:' + (Number(t.remind_before) > 0 ? '-PT' + Number(t.remind_before) + 'M' : 'PT0M'), 'ACTION:DISPLAY', 'DESCRIPTION:Rappel Duo', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR'
   ];
   const blob = new Blob([lignes.join('\r\n')], { type: 'text/calendar' });
@@ -546,6 +568,7 @@ function taskHtml(t, canEdit) {
   if (t.scope === 'private') meta.push('<span class="pill">Privée</span>');
   if (t.kind === 'rdv' && t.due_date) meta.push('<span>' + esc(fmtDay(t.due_date)) + ' à ' + esc(t.due_time || '—') + '</span>');
   if (t.remind) meta.push('<span>' + (t.done ? 'rappel arrêté' : 'rappel / ' + t.remind + ' min') + '</span>');
+  if (t.kind === 'rdv' && Number(t.remind_before) > 0 && !t.done) meta.push('<span>1er rappel ' + (Number(t.remind_before) === 60 ? '1 h' : t.remind_before + ' min') + ' avant</span>');
   if (isLate(t)) meta.push('<span class="pill urgent">En retard</span>');
   if (t.place) meta.push('<span class="pill">📍 ' + esc(t.place) + '</span>');
 
@@ -580,6 +603,9 @@ function taskHtml(t, canEdit) {
         + '<label class="field">Rappel<select id="eRemind">'
           + [0,15,30,60,180].map(v => '<option value="' + v + '"' + (Number(t.remind) === v ? ' selected' : '') + '>' + (v === 0 ? 'Aucun' : 'Toutes les ' + v + ' min') + '</option>').join('')
         + '</select></label>'
+        + '<label class="field">Premier rappel (rendez-vous)<select id="eBefore">'
+          + [[0,'À l\'heure du rendez-vous'],[15,'15 min avant'],[30,'30 min avant'],[60,'1 h avant']].map(o => '<option value="' + o[0] + '"' + (Number(t.remind_before || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')
+        + '</select></label>'
         + '<div class="row"><button class="primary" data-act="save">Enregistrer</button><button data-act="cancel">Annuler</button></div>'
       + '</div>';
     }
@@ -590,7 +616,8 @@ function taskHtml(t, canEdit) {
 
 function afficherBravo(toutFait) {
   const bloc = $('bravo');
-  if (!toutFait) { bloc.style.display = 'none'; cacheBravo = null; return; }
+  if (!toutFait) bravoPourMoi = false;
+  if (!toutFait || !bravoPourMoi) { bloc.style.display = 'none'; cacheBravo = null; return; }
   if (!cacheBravo) {
     let i = Math.floor(Math.random() * BRAVOS.length);
     if (i === dernierBravo) i = (i + 1) % BRAVOS.length;
@@ -691,7 +718,7 @@ function renderReminders() {
 
 /* ---------- Rappels locaux ---------- */
 function dueTime(t) {
-  if (t.kind === 'rdv' && t.due_date && t.due_time) return new Date(t.due_date + 'T' + t.due_time).getTime();
+  if (t.kind === 'rdv' && t.due_date && t.due_time) return new Date(t.due_date + 'T' + t.due_time).getTime() - (Number(t.remind_before) || 0) * 60000;
   return new Date(t.created_at).getTime();
 }
 function fire(t, test) {
@@ -730,7 +757,8 @@ async function addTask() {
     due_time: kind === 'rdv' ? $('fTime').value : null,
     place: $('fPlace').value.trim(), address: $('fAddress').value.trim(),
     remind: parseInt($('fRemind').value, 10) || 0,
-    done: false, created_by: me
+    remind_before: kind === 'rdv' ? (parseInt($('fBefore').value, 10) || 0) : 0,
+    done: false, created_by: me, updated_by: me
   };
   const file = $('fPhoto').files[0];
   if (file) row.photo = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
@@ -753,7 +781,8 @@ async function addPrivate() {
     due_time: kind === 'rdv' ? $('sTime').value : null,
     place: $('sPlace').value.trim(), address: $('sAddress').value.trim(),
     remind: parseInt($('sRemind').value, 10) || 0,
-    done: false, created_by: me
+    remind_before: kind === 'rdv' ? (parseInt($('sBefore').value, 10) || 0) : 0,
+    done: false, created_by: me, updated_by: me
   };
   const file = $('sPhoto').files[0];
   if (file) row.photo = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
@@ -776,7 +805,10 @@ async function saveEdit(id) {
     due_time: kind === 'rdv' ? ($('eTime').value || '09:00') : null,
     place: $('ePlace').value.trim(),
     address: $('eAddress').value.trim(),
-    remind: parseInt($('eRemind').value, 10) || 0
+    remind: parseInt($('eRemind').value, 10) || 0,
+    remind_before: kind === 'rdv' ? (parseInt($('eBefore').value, 10) || 0) : 0,
+    last_remind_at: null,
+    updated_by: me
   };
   if (t.scope === 'common' && $('eOwner')) maj.owner = $('eOwner').value;
   const { error } = await sb.from('tasks').update(maj).eq('id', id);
@@ -792,13 +824,15 @@ async function toggleTask(id) {
   if (!t) return;
   const communs = tasks.filter(x => x.scope === 'common');
   const restaient = communs.filter(x => !x.done).length;
-  await sb.from('tasks').update({ done: !t.done, done_at: !t.done ? new Date().toISOString() : null }).eq('id', id);
+  const finit = !t.done && t.scope === 'common' && communs.length > 0 && restaient === 1;
+  const { error } = await sb.from('tasks').update({ done: !t.done, done_at: !t.done ? new Date().toISOString() : null, updated_by: me }).eq('id', id);
+  if (error) { toast('Erreur : ' + error.message); return; }
   if (!t.done) delete lastAlerts[id];
+  if (finit) { bravoPourMoi = true; cacheBravo = null; }
   await loadAll();
-  if (!t.done && communs.length > 0 && restaient === 1) {
-    cacheBravo = null;
-    const b = BRAVOS[Math.floor(Math.random() * BRAVOS.length)];
-    notifier(b[0], b[1]);
+  if (finit) {
+    switchTab('couple');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
 
@@ -809,7 +843,9 @@ async function delTask(id) {
     setTimeout(() => { if (btn.dataset.arm === '1') { btn.dataset.arm = '0'; btn.textContent = 'Supprimer'; } }, 3000);
     return;
   }
-  await sb.from('tasks').delete().eq('id', id);
+  await sb.from('tasks').update({ updated_by: me }).eq('id', id);
+  const { error } = await sb.from('tasks').delete().eq('id', id);
+  if (error) { toast('Erreur : ' + error.message); return; }
   toast('Supprimée');
   await loadAll();
 }
@@ -884,7 +920,7 @@ async function login(who) {
 function logout() {
   if (channel) sb.removeChannel(channel);
   if (ticker) clearInterval(ticker);
-  me = null; tasks = []; entries = []; titresConnus = {}; editingId = null; cacheBravo = null;
+  me = null; tasks = []; entries = []; titresConnus = {}; editingId = null; cacheBravo = null; bravoPourMoi = false;
   $('app').style.display = 'none';
   $('auth').style.display = '';
   $('authStatus').textContent = 'Déconnecté(e).';
