@@ -236,8 +236,9 @@
         <div class="card stack">
           <h3>Ajouter une tâche</h3>
           <label class="field">Titre<input type="text" id="fTitle" placeholder="Faire les courses"></label>
-          <label class="field">Attribuée à
-            <select id="fOwner"><option value="marine">Marine</option><option value="lucas">Lucas</option><option value="both">Les deux</option></select>
+          <label class="field">Qui doit faire cette tâche ?
+            <select id="fOwner"></select>
+            <small style="color:var(--muted,#888)">La personne choisie reçoit les rappels. Vous êtes tous les deux prévenus par mail de l'ajout.</small>
           </label>
           <label class="field">Type
             <select id="fKind">
@@ -498,7 +499,7 @@ function startRealtime() {
         if (i >= 0) tasks[i] = row; else tasks.unshift(row);
         titresConnus[row.id] = row.title;
         if (autre && row.scope !== 'private') {
-          if (nouveau) notifier(qui + ' a ajouté', row.title);
+          if (nouveau) notifier(qui + ' a ajouté', row.title + (row.owner === me || row.owner === 'both' ? ' (pour toi)' : ' (pour ' + (PEOPLE[row.owner] || row.owner) + ')'));
           else if (avant !== undefined && avant !== row.done) notifier(qui + (row.done ? ' a coché' : ' a décoché'), row.title);
           else if (vraiChangement) notifier(qui + ' a modifié', row.title);
         }
@@ -545,9 +546,13 @@ function ajouterCalendrier(id) {
 }
 
 /* ---------- Rendu ---------- */
+function ownerOptions(sel) {
+  return [['marine', "C'est Marine qui doit la faire"], ['lucas', "C'est Lucas qui doit la faire"], ['both', 'Marine et Lucas (les deux)']]
+    .map(o => '<option value="' + o[0] + '"' + (o[0] === sel ? ' selected' : '') + '>' + o[1] + '</option>').join('');
+}
 function taskHtml(t, canEdit) {
   const meta = [];
-  meta.push('<span class="pill ' + (t.owner === 'marine' ? 'marine' : t.owner === 'lucas' ? 'lucas' : '') + '">' + esc(ownerLabel(t.owner)) + '</span>');
+  meta.push('<span class="pill ' + (t.owner === 'marine' ? 'marine' : t.owner === 'lucas' ? 'lucas' : '') + '">' + esc(t.scope === 'common' ? 'À faire par ' + (t.owner === 'both' ? 'les deux' : PEOPLE[t.owner] || t.owner) : ownerLabel(t.owner)) + '</span>');
   meta.push('<span class="pill">' + (t.kind === 'rdv' ? 'Rendez-vous' : 'À faire') + '</span>');
   if (t.scope === 'private') meta.push('<span class="pill">Privée</span>');
   if (t.kind === 'rdv' && t.due_date) meta.push('<span>' + esc(fmtDay(t.due_date)) + ' à ' + esc(t.due_time || '—') + '</span>');
@@ -569,11 +574,8 @@ function taskHtml(t, canEdit) {
     if (editingId === t.id) {
       h += '<div class="edit-box stack">'
         + '<label class="field">Titre<input type="text" id="eTitle" value="' + esc(t.title) + '"></label>'
-        + (t.scope === 'common' ? '<label class="field">Attribuée à<select id="eOwner">'
-            + '<option value="marine"' + (t.owner === 'marine' ? ' selected' : '') + '>Marine</option>'
-            + '<option value="lucas"' + (t.owner === 'lucas' ? ' selected' : '') + '>Lucas</option>'
-            + '<option value="both"' + (t.owner === 'both' ? ' selected' : '') + '>Les deux</option>'
-            + '</select></label>' : '')
+        + (t.scope === 'common' ? '<label class="field">Qui doit faire cette tâche ?<select id="eOwner">' + ownerOptions(t.owner)
+            + '</select><small>La personne choisie reçoit les rappels.</small></label>' : '')
         + '<label class="field">Type<select id="eKind">'
           + '<option value="libre"' + (t.kind === 'libre' ? ' selected' : '') + '>Sans horaire précis</option>'
           + '<option value="rdv"' + (t.kind === 'rdv' ? ' selected' : '') + '>Rendez-vous à une heure précise</option>'
@@ -886,6 +888,7 @@ async function login(who) {
   const attendu = data && data.length ? data[0][col] : null;
   if (!attendu || attendu !== code) { $('authStatus').textContent = 'Mot de passe incorrect pour ' + PEOPLE[who] + '.'; return; }
   me = who;
+  if ($('fOwner')) $('fOwner').innerHTML = ownerOptions(me);
   $('auth').style.display = 'none';
   $('app').style.display = '';
   $('pillMe').textContent = PEOPLE[me];
