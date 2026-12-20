@@ -251,24 +251,13 @@
               <label class="field">Heure<input type="time" id="fTime" value="09:00"></label>
             </div>
             <label class="field">Premier rappel
-              <select id="fBefore">
-                <option value="0">À l'heure du rendez-vous</option>
-                <option value="15">15 min avant</option>
-                <option value="30" selected>30 min avant</option>
-                <option value="60">1 h avant</option>
-              </select>
+              <select id="fBefore"></select>
             </label>
           </div>
           <label class="field">Lieu (facultatif)<input type="text" id="fPlace" placeholder="Chez le dentiste"></label>
           <label class="field">Adresse (facultatif)<input type="text" id="fAddress" placeholder="12 rue des Lilas, Paris"></label>
           <label class="field">Rappel
-            <select id="fRemind">
-              <option value="0">Aucun</option>
-              <option value="15">Toutes les 15 min</option>
-              <option value="30" selected>Toutes les 30 min</option>
-              <option value="60">Toutes les heures</option>
-              <option value="180">Toutes les 3 heures</option>
-            </select>
+            <select id="fRemind"></select>
           </label>
           <label class="field">Photo (facultatif)<input type="file" id="fPhoto" accept="image/*"></label>
           <div class="row"><button class="primary" id="btnAdd">Ajouter la tâche</button></div>
@@ -318,24 +307,13 @@
               <label class="field">Heure<input type="time" id="sTime" value="09:00"></label>
             </div>
             <label class="field">Premier rappel
-              <select id="sBefore">
-                <option value="0">À l'heure du rendez-vous</option>
-                <option value="15">15 min avant</option>
-                <option value="30" selected>30 min avant</option>
-                <option value="60">1 h avant</option>
-              </select>
+              <select id="sBefore"></select>
             </label>
           </div>
           <label class="field">Lieu (facultatif)<input type="text" id="sPlace" placeholder="Piscine, cabinet…"></label>
           <label class="field">Adresse (facultatif)<input type="text" id="sAddress" placeholder="12 rue des Lilas, Paris"></label>
           <label class="field">Rappel
-            <select id="sRemind">
-              <option value="0">Aucun</option>
-              <option value="15">Toutes les 15 min</option>
-              <option value="30" selected>Toutes les 30 min</option>
-              <option value="60">Toutes les heures</option>
-              <option value="180">Toutes les 3 heures</option>
-            </select>
+            <select id="sRemind"></select>
           </label>
           <label class="field">Photo (facultatif)<input type="file" id="sPhoto" accept="image/*"></label>
           <div class="row"><button class="primary" id="btnAddPriv">Ajouter la tâche privée</button></div>
@@ -408,6 +386,12 @@ const SUPABASE_ANON = "sb_publishable_5xJqXRm_sJuwf2uhH2uesQ_lJaMYUui";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
 
 const PEOPLE = { marine: 'Marine', lucas: 'Lucas' };
+/* Durées proposées : de 5 à 60 min par pas de 5, puis 2 h et 3 h */
+const DUREES = [5,10,15,20,25,30,35,40,45,50,55,60,120,180];
+const dureeTxt = m => m < 60 ? m + ' min' : (m % 60 === 0 ? (m / 60) + ' h' : m + ' min');
+const rythmeTxt = m => m === 60 ? 'Toutes les heures' : 'Toutes les ' + dureeTxt(m);
+function optionsRythme(sel) { return '<option value="0"' + (Number(sel) === 0 ? ' selected' : '') + '>Aucun</option>' + DUREES.map(v => '<option value="' + v + '"' + (Number(sel) === v ? ' selected' : '') + '>' + rythmeTxt(v) + '</option>').join(''); }
+function optionsAvant(sel) { return '<option value="0"' + (Number(sel) === 0 ? ' selected' : '') + '>À l\'heure du rendez-vous</option>' + DUREES.map(v => '<option value="' + v + '"' + (Number(sel) === v ? ' selected' : '') + '>' + dureeTxt(v) + ' avant</option>').join(''); }
 const DAYS = ['dim','lun','mar','mer','jeu','ven','sam'];
 const MONTHS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 
@@ -495,7 +479,7 @@ function startRealtime() {
       const row = supp ? payload.old : payload.new;
       if (!row || !row.id) return;
       const auteur = row.updated_by || row.created_by || null;
-      const autre = auteur && auteur !== me;
+      const autre = auteur && PEOPLE[auteur] && auteur !== me;
       const qui = autre ? PEOPLE[auteur] : '';
       const ancien = tasks.find(t => t.id === row.id);
 
@@ -567,8 +551,8 @@ function taskHtml(t, canEdit) {
   meta.push('<span class="pill">' + (t.kind === 'rdv' ? 'Rendez-vous' : 'À faire') + '</span>');
   if (t.scope === 'private') meta.push('<span class="pill">Privée</span>');
   if (t.kind === 'rdv' && t.due_date) meta.push('<span>' + esc(fmtDay(t.due_date)) + ' à ' + esc(t.due_time || '—') + '</span>');
-  if (t.remind) meta.push('<span>' + (t.done ? 'rappel arrêté' : 'rappel / ' + t.remind + ' min') + '</span>');
-  if (t.kind === 'rdv' && Number(t.remind_before) > 0 && !t.done) meta.push('<span>1er rappel ' + (Number(t.remind_before) === 60 ? '1 h' : t.remind_before + ' min') + ' avant</span>');
+  if (t.remind) meta.push('<span>' + (t.done ? 'rappel arrêté' : 'rappel / ' + dureeTxt(Number(t.remind))) + '</span>');
+  if (t.kind === 'rdv' && Number(t.remind_before) > 0 && !t.done) meta.push('<span>1er rappel ' + dureeTxt(Number(t.remind_before)) + ' avant</span>');
   if (isLate(t)) meta.push('<span class="pill urgent">En retard</span>');
   if (t.place) meta.push('<span class="pill">📍 ' + esc(t.place) + '</span>');
 
@@ -600,12 +584,8 @@ function taskHtml(t, canEdit) {
         + '</div>'
         + '<label class="field">Lieu<input type="text" id="ePlace" value="' + esc(t.place || '') + '"></label>'
         + '<label class="field">Adresse<input type="text" id="eAddress" value="' + esc(t.address || '') + '"></label>'
-        + '<label class="field">Rappel<select id="eRemind">'
-          + [0,15,30,60,180].map(v => '<option value="' + v + '"' + (Number(t.remind) === v ? ' selected' : '') + '>' + (v === 0 ? 'Aucun' : 'Toutes les ' + v + ' min') + '</option>').join('')
-        + '</select></label>'
-        + '<label class="field">Premier rappel (rendez-vous)<select id="eBefore">'
-          + [[0,'À l\'heure du rendez-vous'],[15,'15 min avant'],[30,'30 min avant'],[60,'1 h avant']].map(o => '<option value="' + o[0] + '"' + (Number(t.remind_before || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')
-        + '</select></label>'
+        + '<label class="field">Rappel<select id="eRemind">' + optionsRythme(t.remind) + '</select></label>'
+        + '<label class="field">Premier rappel (rendez-vous)<select id="eBefore">' + optionsAvant(t.remind_before) + '</select></label>'
         + '<div class="row"><button class="primary" data-act="save">Enregistrer</button><button data-act="cancel">Annuler</button></div>'
       + '</div>';
     }
@@ -928,7 +908,12 @@ function logout() {
 }
 
 /* ---------- Branchements ---------- */
+function remplirDurees() {
+  $('fRemind').innerHTML = optionsRythme(30); $('sRemind').innerHTML = optionsRythme(30);
+  $('fBefore').innerHTML = optionsAvant(30);  $('sBefore').innerHTML = optionsAvant(30);
+}
 function bind() {
+  remplirDurees();
   $('btnSetup').onclick = setup;
   $('btnLogin').onclick = () => login($('whoChips2').querySelector('[aria-pressed=true]').dataset.who);
   $('whoChips').onclick = e => { const b = e.target.closest('button'); if (b) setChips($('whoChips'), 'who', b.dataset.who); };
