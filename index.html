@@ -195,7 +195,7 @@ try { var __t = localStorage.getItem('duoTheme'); if (__t) document.documentElem
     <h1>Nos tâches à deux</h1>
     <p class="muted">Chacun son espace privé, et un espace commun pour tout ce qu'on organise ensemble.</p>
   </div>
-  <div class="card" style="margin-bottom:1rem">
+  <div class="card" id="designCarte" style="margin-bottom:1rem">
     <h3>Choisis ton design</h3>
     <div class="themes" id="themesAuth"></div>
     <p class="muted" style="margin:.6rem 0 0">Il sera gardé sur cet appareil. Tu pourras le changer plus tard dans l'onglet « Design ».</p>
@@ -1032,12 +1032,18 @@ async function login(who) {
   const { data } = await sb.from('space').select('*').eq('id', 1);
   const attendu = data && data.length ? data[0][col] : null;
   if (!attendu || attendu !== code) { $('authStatus').textContent = 'Mot de passe incorrect pour ' + PEOPLE[who] + '.'; return; }
+  try { localStorage.setItem('duoMoi', who); } catch (e) {} /* cet appareil retient qui tu es : plus de mot de passe à retaper */
+  $('loginCode').value = '';
+  await entrer(who);
+}
+
+async function entrer(who) {
   me = who;
+  try { if (!localStorage.getItem('duoTheme')) localStorage.setItem('duoTheme', themeActuel()); } catch (e) {} /* le design choisi est gardé : on ne le repropose plus */
   if ($('fOwner')) $('fOwner').innerHTML = ownerOptions(me);
   $('auth').style.display = 'none';
   $('app').style.display = '';
   $('pillMe').textContent = PEOPLE[me];
-  $('loginCode').value = '';
   await loadAll();
   startRealtime();
   if (ticker) clearInterval(ticker);
@@ -1046,6 +1052,7 @@ async function login(who) {
 }
 
 function logout() {
+  try { localStorage.removeItem('duoMoi'); } catch (e) {} /* « Quitter » : cet appareil oublie qui tu es */
   if (channel) sb.removeChannel(channel);
   if (ticker) clearInterval(ticker);
   me = null; tasks = []; entries = []; titresConnus = {}; editingId = null; cacheBravo = null; bravoPourMoi = false;
@@ -1142,7 +1149,11 @@ function bind() {
 }
 
 bind();
+/* design déjà choisi sur cet appareil : on ne le propose plus ici (il reste dans l'onglet Design) */
+try { if (localStorage.getItem('duoTheme') && $('designCarte')) $('designCarte').style.display = 'none'; } catch (e) {}
 checkSpace();
+/* cet appareil connaît déjà la personne : on entre directement */
+try { const moi = localStorage.getItem('duoMoi'); if (moi && PEOPLE[moi]) entrer(moi); } catch (e) {}
 </script>
 </body>
 </html>
